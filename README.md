@@ -8,14 +8,44 @@ Windows 需要安装 Visual Studio 2026 及其 C++ 和 CMake 组件；Linux/Mac 
 - Linux/Mac系统：
 运行**build.sh**，会自动构建和编译项目，然后在build目录下即可找到编译好的可执行文件。
 
+## 材质类
+
+`source/Material.h` 定义了 `Material` 基类和 `LambertMaterial` 漫反射材质。具体材质类定义 BRDF 算法，创建的对象是保存反照率等参数的材质实例。`LambertMaterial` 使用线性 RGB 反照率，分量范围为 `[0, 1]`，在表面正面的半球内返回 `albedo / π`。
+
+每个 `SceneObject` 默认使用白色 Lambert 材质，也可以让多个物体共享实例：
+
+```cpp
+auto red = std::make_shared<LambertMaterial>(Color{0.8f, 0.05f, 0.05f});
+object->SetMaterial(red);
+other_object->SetMaterial(red);
+
+const Color brdf = object->GetMaterial().BRDF(normal, light_direction, view_direction);
+```
+
+也可以由 `Scene` 创建和管理材质：
+
+```cpp
+auto red = scene.CreateMaterial<LambertMaterial>("red", Color{0.8f, 0.05f, 0.05f});
+object->SetMaterial(scene.GetMaterial("red"));
+```
+
+材质使用 `std::map<std::string, std::shared_ptr<const Material>>` 按名称保存，`GetMaterials()` 返回该映射。创建时名称不能为空或重复，否则抛出 `std::invalid_argument`。`GetMaterial(name)` 在名称不存在时返回 `nullptr`。材质由智能指针自动管理：场景销毁或成功重新加载时释放场景的引用，加载失败时保留原有材质。物体和外部共享指针仍可继续使用材质，最后一个持有者释放时才实际析构。
+
+BRDF 的三个向量必须是同一坐标空间内的单位向量，光照方向和观察方向均从表面向外。BRDF 不包含光照亮度和余弦项；计算单个光源的出射辐射亮度时，应逐通道计算 `BRDF * Li * max(dot(N, L), 0)`。
+
+渲染器使用 `GetRadiance` 计算表面朝相机方向反射的直接光照辐射亮度，XML 中绑定的材质会参与像素着色。对每个可见光源逐通道累加 `BRDF(N, L, V) * Li * max(dot(N, L), 0)`，其中 `V` 是射线方向的反方向并归一化，`Li` 已包含光源的距离与锥角衰减。Lambert 材质的 BRDF 为 `albedo / π`，因此材质颜色会影响反射光的颜色和强度。当前仅计算直接光照，不包含间接反弹光或环境光。
+
 ## XML 场景
 
 仓库中的场景 XML 统一放在 `scenes/` 目录。运行时从构建目录传入 `scenes/文件名.xml`。
 
-场景按相机、光源、物体分组。下面是点光源和球体的示例：
+场景按材质、相机、光源、物体分组。下面是点光源和球体的示例：
 
 ```xml
 <scene version="2">
+    <materials>
+        <material name="red" type="lambert" albedo="0.8 0.05 0.05" />
+    </materials>
     <camera position="0 0 0" forward="0 0 1" fov="60" />
     <lights>
         <point
@@ -26,16 +56,18 @@ Windows 需要安装 Visual Studio 2026 及其 C++ 和 CMake 组件；Linux/Mac 
             quadratic="0.05" />
     </lights>
     <objects>
-        <object position="0 0 3">
+        <object material="red" position="0 0 3">
             <sphere radius="0.7" />
         </object>
     </objects>
 </scene>
 ```
 
+`<materials>` 中每个 `<material>` 必须提供唯一且非空的 `name`、材质 `type` 和线性 RGB `albedo`。目前 `type` 支持 `lambert`，反照率每个分量必须位于 `[0, 1]`。物体通过 `material="名称"` 引用材质，同名引用共享实例；省略该属性时使用默认白色 Lambert 材质。材质定义可以放在物体之后。未知类型、重复名称、无效参数或不存在的材质引用会使加载失败，并保留原场景。
+
 `<lights>` 还支持 `<directional direction="..." radiance="..." />` 和 `<spot>`；聚光灯使用 `direction`、`position`、`intensity`、`inner_angle`、`outer_angle` 以及三个具名衰减系数。`constant`、`linear`、`quadratic` 分别是距离衰减公式中的常数项、距离项、距离平方项。物体的 `position`、`euler`、`scale` 可省略，默认值分别为 `0 0 0`、`0 0 0`、`1`。旧版直接写在 `<scene>` 下的物体、光源和相机属性仍可加载。
 
-渲染器从交点向光源发出阴影射线，跳过被几何体遮挡的光源，再将其余光源的衰减后颜色乘以入射角余弦并相加。显示时高于 1 的颜色通道会被截断。
+渲染器从交点向光源发出阴影射线，跳过被几何体遮挡的光源，再将其余光源的衰减后颜色乘以材质 BRDF 和入射角余弦并相加。材质使用单面反射，光源或观察方向位于表面背面时不贡献反射光。SSAA 对线性辐射亮度进行平均；显示前保留高于 1 的值，最终显示时将颜色通道截断到 `[0, 1]`。
 
 仓库还提供了一个简化的 Dust2 风格场景，构建后可以直接加载：
 
@@ -60,10 +92,10 @@ FortuneRenderer.exe scenes/dust2_model.xml
 
 例如：`FortuneRenderer.exe scenes/dust2_model_spot.xml`。平行光使用偏暖的颜色，点光源偏冷，聚光灯偏暖，便于在合并图中辨认各自的照明区域。Cornell 的点光位于左侧球体前方，聚光灯从右上方照向右侧球体与地面；Dust2 的点光在相机前方形成局部亮区，聚光灯照向道路中央。每组的 `all` 版与三个单灯版使用完全相同的对应光源参数，相机和几何体也一致；`scenes/cornell_box.xml` 与 `scenes/dust2_model.xml` 的光源配置分别与各自的 `all` 版一致。
 
-场景使用当前渲染器支持的三角形和球体搭建了 T 出生点、Mid 双门、A Long、A Short、B Tunnel 以及 A/B 点位。它是用于验证 XML 场景组织和射线求交的 blockout，不包含材质、纹理、光照或完整的游戏地图细节。
+场景使用当前渲染器支持的三角形和球体搭建了 T 出生点、Mid 双门、A Long、A Short、B Tunnel 以及 A/B 点位。它是用于验证 XML 场景组织和射线求交的 blockout，使用统一的沙色漫反射材质，不包含纹理或完整的游戏地图细节。
 
 Dust2 的 `<camera>` 元素设置了高空全景视角；可以调整 `position`、`forward` 和 `fov` 改变观察角度。没有 `<camera>` 的场景使用默认的原点摄像机。
 
-OBJ 转换工具位于 `tools/Convert-ObjToScene.ps1`，它会把 OBJ 面自动三角化并生成 XML；当前版本只导入几何，不导入材质和纹理。
+OBJ 转换工具位于 `tools/Convert-ObjToScene.ps1`，它会把 OBJ 面自动三角化并生成 XML，同时创建和绑定默认灰色 Lambert 材质；当前版本不导入 OBJ 原有材质和纹理。
 
 当前提供的 OBJ 模型是左右镜像的，转换时使用 `-MirrorX` 修正了 X 轴并同步修正三角形绕序。

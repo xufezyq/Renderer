@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scene version="2">
+    <materials>
+        <material name="red" type="lambert" albedo="0.8 0.2 0.1" />
+        <material name="black" type="lambert" albedo="0 0 0" />
+    </materials>
+    <lights>
+        <directional direction="0 0 1" radiance="8 4 2" />
+        <point position="0 0 0" intensity="4 2 1" constant="1" linear="0" quadratic="1" />
+        <spot position="0 0 -2" direction="0 0 1" intensity="6 3 2"
+              inner_angle="20" outer_angle="40" constant="1" linear="0.5" quadratic="0.25" />
+    </lights>
+    <objects>
+        <object material="red" position="0 0 3">
+            <sphere radius="1" />
+        </object>
+        <object material="black" position="4 0 3">
+            <sphere radius="1" />
+        </object>
+        <object position="0 4 3" euler="0 180 0">
+            <disk radius="0.5" />
+        </object>
+    </objects>
+</scene>

@@ -322,6 +322,29 @@ namespace
         }
     }
 
+    void LoadMaterial(Scene& scene, const XmlElement& element)
+    {
+        if (element.name != "material")
+            throw std::runtime_error("Unknown material element: '" + element.name + "'");
+        if (!element.children.empty())
+            throw std::runtime_error("Material element must not contain children");
+
+        const std::string& name = RequireAttribute(element, "name");
+        const std::string& type = RequireAttribute(element, "type");
+        if (type != "lambert")
+            throw std::runtime_error("Unknown material type: '" + type + "'");
+
+        const Color albedo = ParseColorAttribute(element, "albedo");
+        try
+        {
+            scene.CreateMaterial<LambertMaterial>(name, albedo);
+        }
+        catch (const std::invalid_argument& error)
+        {
+            throw std::runtime_error("Invalid material '" + name + "': " + error.what());
+        }
+    }
+
     void LoadObject(Scene& scene, const XmlElement& element)
     {
         if (element.name != "object")
@@ -333,6 +356,15 @@ namespace
             ParseOptionalFloatAttribute(element, "scale", 1.0f));
         if (element.children.empty())
             throw std::runtime_error("Scene object must contain at least one primitive");
+
+        if (HasAttribute(element, "material"))
+        {
+            const std::string& material_name = RequireAttribute(element, "material");
+            auto material = scene.GetMaterial(material_name);
+            if (!material)
+                throw std::runtime_error("Object references unknown material: '" + material_name + "'");
+            object->SetMaterial(std::move(material));
+        }
 
         for (const XmlElement& primitive_element : element.children)
         {
@@ -368,6 +400,19 @@ void Scene::LoadSceneFromXML(const std::string& file_path)
         throw std::runtime_error("Unsupported scene XML version");
 
     Scene loaded_scene;
+    // 先创建材质，使物体引用不依赖 <materials> 在 XML 中的位置。
+    bool has_materials_element = false;
+    for (const XmlElement& element : root.children)
+    {
+        if (element.name != "materials")
+            continue;
+        if (has_materials_element)
+            throw std::runtime_error("Scene must contain at most one materials element");
+        has_materials_element = true;
+        for (const XmlElement& material_element : element.children)
+            LoadMaterial(loaded_scene, material_element);
+    }
+
     const bool has_legacy_camera = HasAttribute(root, "camera_position") ||
                                    HasAttribute(root, "camera_forward") ||
                                    HasAttribute(root, "camera_up") ||
@@ -385,6 +430,8 @@ void Scene::LoadSceneFromXML(const std::string& file_path)
     bool has_objects_element = false;
     for (const XmlElement& element : root.children)
     {
+        if (element.name == "materials")
+            continue;
         if (element.name == "camera")
         {
             if (has_legacy_camera || has_camera_element || !element.children.empty())
@@ -421,6 +468,7 @@ void Scene::LoadSceneFromXML(const std::string& file_path)
             throw std::runtime_error("Unknown scene element: '" + element.name + "'");
     }
 
+    m_materials.swap(loaded_scene.m_materials);
     m_sceneObjects.swap(loaded_scene.m_sceneObjects);
     m_lights.swap(loaded_scene.m_lights);
     m_cameraSettings = loaded_scene.m_cameraSettings;
@@ -434,6 +482,17 @@ const SceneCameraSettings& Scene::GetCameraSettings() const
 const std::vector<std::unique_ptr<Light>>& Scene::GetLights() const
 {
     return m_lights;
+}
+
+std::shared_ptr<const Material> Scene::GetMaterial(const std::string& name) const
+{
+    const auto iterator = m_materials.find(name);
+    return iterator == m_materials.end() ? nullptr : iterator->second;
+}
+
+const std::map<std::string, std::shared_ptr<const Material>>& Scene::GetMaterials() const
+{
+    return m_materials;
 }
 
 SceneObject* Scene::CreateSceneObject(const glm::vec3& position, const glm::vec3& euler, float scale)

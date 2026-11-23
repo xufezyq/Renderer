@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Material.h"
 #include "Primitive.h"
 
 #include <glm/glm.hpp>
@@ -15,6 +16,10 @@ public:
     SceneObject(const glm::vec3& position, const glm::vec3& euler, float scale);
 
     ~SceneObject();
+
+    // 物体持有材质的共享所有权；多个物体可以使用同一个不可变材质实例。
+    void SetMaterial(std::shared_ptr<const Material> material);
+    const Material& GetMaterial() const;
 
     template <typename T, typename... Args>
     T* CreatePrimitive(Args&&... args)
@@ -33,5 +38,6 @@ public:
 private:
     glm::mat4 m_objectToWorld;
     glm::mat4 m_worldToObject;
+    std::shared_ptr<const Material> m_material;
     std::vector<std::unique_ptr<Primitive>> m_primitives;
 };

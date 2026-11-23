@@ -76,13 +76,16 @@ Color Renderer::RednerPixel(int x, int y) const
     return accumulated_color;
 }
 
-Color Renderer::GetIrradiance(const Ray& ray) const
+Color Renderer::GetRadiance(const Ray& ray) const
 {
     Intersection intersection{};
     if (!m_scene.Intersect(ray, intersection))
         return Color{0.0f, 0.0f, 0.0f};
 
-    Color irradiance{};
+    const Material& material = intersection.primitive->GetSceneObject()->GetMaterial();
+    const glm::vec3 view_direction = glm::normalize(-ray.direction);
+
+    Color outgoing_radiance{};
     for (const std::unique_ptr<Light>& light : m_scene.GetLights())
     {
         glm::vec3 source_pos(0.0f);
@@ -111,6 +114,10 @@ Color Renderer::GetIrradiance(const Ray& ray) const
         if (cosine == 0.0f)
             continue;
 
+        const Color brdf = material.BRDF(intersection.normal, light_direction, view_direction);
+        if (brdf.r == 0.0f && brdf.g == 0.0f && brdf.b == 0.0f)
+            continue;
+
         // 阴影射线只检查交点到光源之间的几何体；平行光检查到无穷远处。
         Ray shadow_ray{intersection.position, light_direction};
         shadow_ray.minT = 0.001f;
@@ -119,17 +126,18 @@ Color Renderer::GetIrradiance(const Ray& ray) const
         if (m_scene.Intersect(shadow_ray, blocker))
             continue;
 
-        irradiance.r += radiance.r * cosine;
-        irradiance.g += radiance.g * cosine;
-        irradiance.b += radiance.b * cosine;
+        // Lo = sum(可见光源的 BRDF * Li * max(dot(N, L), 0))。
+        outgoing_radiance.r += brdf.r * radiance.r * cosine;
+        outgoing_radiance.g += brdf.g * radiance.g * cosine;
+        outgoing_radiance.b += brdf.b * radiance.b * cosine;
     }
-    return irradiance;
+    return outgoing_radiance;
 }
 
 Color Renderer::renderSample(float x, float y) const
 {
     // 生成一条从摄像机出发并穿过当前像素的世界空间射线。
-    return GetIrradiance(m_camera.GetRay(x, y));
+    return GetRadiance(m_camera.GetRay(x, y));
 }
 
 void Renderer::renderWorker()
@@ -160,7 +168,7 @@ int Renderer::run()
         return 0;
 
     const auto render_start_time = std::chrono::steady_clock::now();
-    const unsigned availableThreads = std::thread::hardware_concurrency();
+	const unsigned availableThreads = std::thread::hardware_concurrency() - 2; // 留出两个线程用于系统和窗口管理
     const std::size_t workerCount = std::min<std::size_t>(availableThreads == 0 ? 1 : availableThreads, m_renderBuffer.size());
     std::vector<std::thread> renderThreads;
     renderThreads.reserve(workerCount);

@@ -17,8 +17,8 @@ class Renderer
 public:
     Renderer(unsigned width, unsigned height, bool enable_ssaa = true, unsigned samples_per_axis = 2, const std::string& scene_file_path = "scenes/scene.xml");
     Color RednerPixel(int x, int y) const;
-    // 沿射线求交，并计算交点接收的直接辐照度；未命中时返回黑色。
-    Color GetIrradiance(const Ray& ray) const;
+    // 沿射线求交，计算表面朝射线来向反射的直接光照辐射亮度；未命中时返回黑色。
+    Color GetRadiance(const Ray& ray) const;
     int run();
 
 private:

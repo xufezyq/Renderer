@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- 相机位于原点，朝 +Z 方向观察；盒体整体沿 +Y 移动 0.2、沿 +Z 移动 0.5。 -->
 <scene version="2">
+    <materials>
+        <material name="white" type="lambert" albedo="0.8 0.8 0.8" />
+        <material name="red" type="lambert" albedo="0.8 0.05 0.05" />
+        <material name="green" type="lambert" albedo="0.05 0.8 0.05" />
+    </materials>
     <camera position="0 0 0" forward="0 0 1" fov="60" />
 
     <lights>
@@ -10,7 +15,7 @@
 
     <objects>
         <!-- 地面、天花板、后墙、左墙和右墙。 -->
-        <object position="0 0.2 0.5" scale="0.6">
+        <object material="white" position="0 0.2 0.5" scale="0.6">
             <!-- 地面：局部坐标 y = -2.5。 -->
             <triangle v0="-3 -2.5 3" v1="3 -2.5 9" v2="3 -2.5 3" />
             <triangle v0="-3 -2.5 3" v1="-3 -2.5 9" v2="3 -2.5 9" />
@@ -33,10 +38,10 @@
         </object>
 
         <!-- 盒内的两个测试球体。 -->
-        <object position="-0.8 -0.7 4.0">
+        <object material="red" position="-0.8 -0.7 4.0">
             <sphere radius="0.45" />
         </object>
-        <object position="0.8 -0.4 4.6">
+        <object material="green" position="0.8 -0.4 4.6">
             <sphere radius="0.55" />
         </object>
     </objects>

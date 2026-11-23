@@ -2,6 +2,9 @@
 <!-- Generated from an OBJ mesh. Faces are triangulated; materials are intentionally ignored. -->
 <!-- The source was mirrored left/right; X coordinates and triangle winding were corrected. -->
 <scene camera_position="-18.782 3.773 -9.283" camera_forward="0.65 0 -0.76" camera_up="0 1 0" camera_fov="65">
+    <materials>
+        <material name="sand" type="lambert" albedo="0.72 0.62 0.45" />
+    </materials>
     <!-- 各版本共用相机与模型，仅光源配置不同。 -->
     <lights>
         <!-- 照向道路中央的暖色聚光，锥外保持暗部。 -->
@@ -15,7 +18,7 @@
             linear="0.06"
             quadratic="0.008" />
     </lights>
-    <object position="0 0 0" euler="0 0 0" scale="0.01">
+    <object material="sand" position="0 0 0" euler="0 0 0" scale="0.01">
         <triangle v0="613.5336 167.5273 -156.7776" v1="615.9191 171.2258 -156.7776" v2="615.9191 167.5273 -156.7776" />
         <triangle v0="613.5336 167.5273 -156.7776" v1="613.5336 171.2258 -156.7776" v2="615.9191 171.2258 -156.7776" />
         <triangle v0="613.5336 123.1454 -154.1841" v1="613.5336 119.447 -156.7776" v2="613.5336 119.447 -154.1841" />

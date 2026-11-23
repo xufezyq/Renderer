@@ -5,6 +5,8 @@
 /.vscode
 /.idea
 /cmake-build-debug
-/tests/
+/tests/*
+!/tests/MaterialTests.cpp
+!/tests/DirectLightingScene.xml
 /Comparison/tests/
 

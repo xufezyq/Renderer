@@ -22,10 +22,23 @@ namespace
 
 SceneObject::SceneObject(const glm::vec3& position, const glm::vec3& euler, float scale)
     : m_objectToWorld(MakeObjectToWorld(position, euler, scale)),
-      m_worldToObject(glm::inverse(m_objectToWorld))
+      m_worldToObject(glm::inverse(m_objectToWorld)),
+      m_material(std::make_shared<LambertMaterial>())
 {}
 
 SceneObject::~SceneObject() = default;
+
+void SceneObject::SetMaterial(std::shared_ptr<const Material> material)
+{
+    if (!material)
+        throw std::invalid_argument("SceneObject material must not be null");
+    m_material = std::move(material);
+}
+
+const Material& SceneObject::GetMaterial() const
+{
+    return *m_material;
+}
 
 bool SceneObject::Intersect(const Ray& world_ray, Intersection& intersection) const
 {

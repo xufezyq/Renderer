@@ -36,6 +36,7 @@ endforeach()
 add_executable(FortuneRenderer ${APP_SOURCES})
 target_sources(FortuneRenderer PRIVATE
     ${SCENE_FILES})
+source_group("scenes" FILES ${SCENE_FILES})
 set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT FortuneRenderer)
 
 # Keep symbols available when debugging the Release configuration in Visual Studio.
@@ -117,10 +118,30 @@ if (MSVC)
 endif()
 add_test(NAME LightTests COMMAND LightTests)
 
+add_executable(MaterialTests
+    tests/MaterialTests.cpp
+    source/Disk.cpp
+    source/Light.cpp
+    source/Material.cpp
+    source/Scene.cpp
+    source/SceneObject.cpp
+    source/Sphere.cpp
+    source/Triangle.cpp
+)
+target_include_directories(MaterialTests PRIVATE
+    "${CMAKE_SOURCE_DIR}/source"
+    "${CMAKE_SOURCE_DIR}/glm"
+)
+if (MSVC)
+    target_compile_options(MaterialTests PRIVATE /utf-8)
+endif()
+add_test(NAME MaterialTests COMMAND MaterialTests)
+
 add_executable(SceneTests
     tests/SceneTests.cpp
     source/Disk.cpp
     source/Light.cpp
+    source/Material.cpp
     source/Scene.cpp
     source/SceneObject.cpp
     source/Sphere.cpp
@@ -140,6 +161,7 @@ add_executable(RendererTests
     source/Camera.cpp
     source/Disk.cpp
     source/Light.cpp
+    source/Material.cpp
     source/RenderTiming.cpp
     source/Renderer.cpp
     source/Scene.cpp
@@ -162,8 +184,10 @@ configure_file("${CMAKE_SOURCE_DIR}/tests/ShadowScene.xml" "${CMAKE_CURRENT_BINA
 add_custom_command(TARGET RendererTests POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/ShadowScene.xml" "$<TARGET_FILE_DIR:RendererTests>/ShadowScene.xml")
 configure_file("${CMAKE_SOURCE_DIR}/tests/DirectionalShadowScene.xml" "${CMAKE_CURRENT_BINARY_DIR}/DirectionalShadowScene.xml" COPYONLY)
 add_custom_command(TARGET RendererTests POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/DirectionalShadowScene.xml" "$<TARGET_FILE_DIR:RendererTests>/DirectionalShadowScene.xml")
+configure_file("${CMAKE_SOURCE_DIR}/tests/DirectLightingScene.xml" "${CMAKE_CURRENT_BINARY_DIR}/DirectLightingScene.xml" COPYONLY)
+add_custom_command(TARGET RendererTests POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/DirectLightingScene.xml" "$<TARGET_FILE_DIR:RendererTests>/DirectLightingScene.xml")
 
-foreach(target FortuneRenderer SceneTests RendererTests)
+foreach(target FortuneRenderer MaterialTests SceneTests RendererTests)
     add_custom_command(TARGET ${target} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${target}>/scenes")
     foreach(scene_name IN LISTS SCENE_NAMES)

@@ -76,12 +76,15 @@ try {
         $writer.WriteLine('<!-- 已沿 X 轴镜像模型，并修正三角形顶点顺序。 -->')
     }
     $writer.WriteLine('<scene version="2">')
+    $writer.WriteLine('    <materials>')
+    $writer.WriteLine('        <material name="default" type="lambert" albedo="0.8 0.8 0.8" />')
+    $writer.WriteLine('    </materials>')
     $writer.WriteLine('    <camera')
     $writer.WriteLine('        position="0 36 -4"')
     $writer.WriteLine('        forward="0 -0.98 0.11"')
     $writer.WriteLine('        fov="75" />')
     $writer.WriteLine('    <objects>')
-    $writer.WriteLine('        <object scale="' + (Format-Float $Scale) + '">')
+    $writer.WriteLine('        <object material="default" scale="' + (Format-Float $Scale) + '">')
 
     foreach ($face in $faces) {
         for ($i = 1; $i -lt ($face.Count - 1); ++$i) {

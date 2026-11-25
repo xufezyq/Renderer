@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<scene>
+    <object position="0 0.2 0.5" scale="0.6" euler="0 0 0">
+        <triangle v0="-3 -2.5 3" v1="3 -2.5 9" v2="3 -2.5 3" />
+        <triangle v0="-3 -2.5 3" v1="-3 -2.5 9" v2="3 -2.5 9" />
+        <triangle v0="-3 2.5 3" v1="3 2.5 3" v2="3 2.5 9" />
+        <triangle v0="-3 2.5 3" v1="3 2.5 9" v2="-3 2.5 9" />
+        <triangle v0="-3 -2.5 9" v1="3 2.5 9" v2="3 -2.5 9" />
+        <triangle v0="-3 -2.5 9" v1="-3 2.5 9" v2="3 2.5 9" />
+        <triangle v0="-3 -2.5 3" v1="-3 2.5 9" v2="-3 -2.5 9" />
+        <triangle v0="-3 -2.5 3" v1="-3 2.5 3" v2="-3 2.5 9" />
+        <triangle v0="3 -2.5 3" v1="3 -2.5 9" v2="3 2.5 9" />
+        <triangle v0="3 -2.5 3" v1="3 2.5 9" v2="3 2.5 3" />
+    </object>
+    <object position="-0.8 -0.7 4.0" euler="0 0 0" scale="1">
+        <sphere radius="0.45" />
+    </object>
+    <object position="0.8 -0.4 4.6" euler="0 0 0" scale="1">
+        <sphere radius="0.55" />
+    </object>
+</scene>

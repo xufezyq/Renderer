@@ -1,0 +1,27 @@
+--- a/source/Renderer.cpp
++++ b/source/Renderer.cpp
+@@ -101,18 +101,12 @@
+     Intersection intersection{};
+     if (m_scene.Intersect(ray, intersection))
+     {
+-        if (dynamic_cast<const Sphere*>(intersection.primitive) != nullptr)
+-        {
+-            // 将法线分量从 [-1, 1] 映射到可显示的 [0, 1] 颜色范围。
+-            return Color{
+-                intersection.normal.x * 0.5f + 0.5f,
+-                intersection.normal.y * 0.5f + 0.5f,
+-                intersection.normal.z * 0.5f + 0.5f};
+-        }
+-        if (dynamic_cast<const Disk*>(intersection.primitive) != nullptr)
+-            return Color{1.0f, 1.0f, 0.0f};
+-
+-        return Color{0.0f, 1.0f, 1.0f};
++        // Preview correction: normal colors distinguish walls and box faces.
++        // This historical stage has no lighting or materials yet.
++        return Color{
++            intersection.normal.x * 0.5f + 0.5f,
++            intersection.normal.y * 0.5f + 0.5f,
++            intersection.normal.z * 0.5f + 0.5f};
+     }
+ 
+     return Color{

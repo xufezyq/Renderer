@@ -1,0 +1,40 @@
+--- a/source/Renderer.cpp
++++ b/source/Renderer.cpp
+@@ -33,9 +33,9 @@
+     : m_sphere(glm::vec3(0.0f, 0.0f, 3.0f), 0.7f),
+       m_disk(glm::vec3(1.55f, 0.0f, 3.0f), 0.7f),
+       m_triangle(
+-          glm::vec3(-2.25f, -0.7f, 3.0f),
+-          glm::vec3(-0.85f, -0.7f, 3.0f),
+-          glm::vec3(-1.55f, 0.7f, 3.0f)),
++          glm::vec3(-0.7f, -0.7f, 3.0f),
++          glm::vec3(0.7f, -0.7f, 3.0f),
++          glm::vec3(0.0f, 0.7f, 3.0f)),
+       m_enableSsaa(enable_ssaa),
+       m_samplesPerAxis(samples_per_axis),
+       m_viewportWidth(width),
+@@ -102,24 +102,6 @@
+     Color closest_color{};
+     bool has_hit = false;
+ 
+-    if (m_sphere.Intersect(ray, candidate))
+-    {
+-        // 将法线分量从 [-1, 1] 映射到可显示的 [0, 1] 颜色范围。
+-        closest_t = candidate.t;
+-        closest_color = Color{
+-            candidate.normal.x * 0.5f + 0.5f,
+-            candidate.normal.y * 0.5f + 0.5f,
+-            candidate.normal.z * 0.5f + 0.5f};
+-        has_hit = true;
+-    }
+-
+-    if (m_disk.Intersect(ray, candidate) && candidate.t < closest_t)
+-    {
+-        closest_t = candidate.t;
+-        closest_color = Color{1.0f, 1.0f, 0.0f};
+-        has_hit = true;
+-    }
+-
+     if (m_triangle.Intersect(ray, candidate) && candidate.t < closest_t)
+     {
+         closest_t = candidate.t;

@@ -113,10 +113,13 @@ int main()
     const Ray white_disk_ray{glm::vec3(0.0f, 0.0f, 0.5f), glm::vec3(0.0f, 0.0f, -1.0f)};
     const Renderer indirect_disabled(1, 1, false, 1, "IndirectLightingScene.xml");
     assert_color_near(indirect_disabled.GetRadiance(white_disk_ray), Color{});
+    const Renderer disabled_by_start_bounce(1, 1, false, 1, "IndirectLightingScene.xml", 64, 0);
+    assert_color_near(disabled_by_start_bounce.GetRadiance(white_disk_ray), Color{});
     const Renderer indirect_enabled(1, 1, false, 1, "IndirectLightingScene.xml", 32768, 1);
 
     // 半径 R、距离 1 的圆盘所覆盖的方向，其余弦积分为 pi * R² / (1 + R²)。
-    // 红色圆盘半径为 1，中心半径 0.1 的区域被白色圆盘挡住了平行光。
+    // 下式给出首次反弹的贡献。红盘再命中小白盘的概率小于 1%，
+    // 额外往返的总贡献小于 0.001，容差同时覆盖轮盘采样的统计误差。
     const float expected_indirect = 0.8f * inverse_pi * (0.5f - 0.01f / 1.01f);
     const Color bounced = indirect_enabled.GetRadiance(white_disk_ray);
     assert_near(bounced.r, expected_indirect, 0.004f);
@@ -125,13 +128,21 @@ int main()
     assert_near(bounced_pixel.r, expected_indirect, 0.004f);
     assert(bounced_pixel.r == indirect_enabled.RednerPixel(0, 0).r);
 
-    // 从红盘的阴影处观察，白盘没有直射光，两次反弹才会带回红光。
+    // 红盘中心至少需要两次反弹才能收到红光，即使从第一次反弹就启用轮盘。
     const Ray red_disk_ray{white_disk_ray.origin, -white_disk_ray.direction};
-    assert_color_near(indirect_enabled.GetRadiance(red_disk_ray), Color{});
-    const Renderer two_bounces(1, 1, false, 1, "IndirectLightingScene.xml", 32768, 2);
-    const Color reflected_back = two_bounces.GetRadiance(red_disk_ray);
+    const Color reflected_back = indirect_enabled.GetRadiance(red_disk_ray);
     assert(reflected_back.r > 0.0f);
     assert(reflected_back.g == 0.0f && reflected_back.b == 0.0f);
+
+    // 在有明显多次反射的房间中，提前或延后启用轮盘应收敛到相同的 RGB 亮度。
+    const Ray back_wall_ray{glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f)};
+    const Renderer early_roulette(1, 1, false, 1, "scenes/cornell_box.xml", 8192, 1);
+    const Renderer late_roulette(1, 1, false, 1, "scenes/cornell_box.xml", 8192, 20);
+    const Color early = early_roulette.GetRadiance(back_wall_ray);
+    const Color late = late_roulette.GetRadiance(back_wall_ray);
+    assert_near(early.r, late.r, 0.025f);
+    assert_near(early.g, late.g, 0.025f);
+    assert_near(early.b, late.b, 0.025f);
 
     const Renderer unlit_renderer(1, 1, false, 1, "scenes/dust2.xml");
     const Ray ground_ray{glm::vec3(0.0f, 0.0f, 10.0f), glm::vec3(0.0f, -1.0f, 0.0f)};

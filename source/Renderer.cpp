@@ -13,6 +13,13 @@
 
 namespace
 {
+    glm::mat3 HemisphereFrame(const glm::vec3& normal)
+    {
+        const glm::vec3 axis = std::abs(normal.z) < 0.999f ? glm::vec3(0, 0, 1) : glm::vec3(1, 0, 0);
+        const glm::vec3 tangent = glm::normalize(glm::cross(axis, normal));
+        return glm::mat3(tangent, glm::cross(normal, tangent), normal);
+    }
+
     std::uint8_t ToSrgbByte(float value)
     {
         const float linear = std::clamp(value, 0.0f, 1.0f);
@@ -32,12 +39,12 @@ namespace
 }
 
 Renderer::Renderer(unsigned width, unsigned height, bool enable_ssaa, unsigned samples_per_axis,
-                   const std::string& scene_file_path, unsigned indirect_samples, unsigned indirect_bounces)
+                   const std::string& scene_file_path, unsigned indirect_samples, unsigned roulette_start_bounce)
     : m_scene(),
       m_enableSsaa(enable_ssaa),
       m_samplesPerAxis(samples_per_axis),
       m_indirectSamples(indirect_samples),
-      m_indirectBounces(indirect_bounces),
+      m_rouletteStartBounce(roulette_start_bounce),
       m_viewportWidth(width),
       m_viewportHeight(height),
       m_displayBuffer(static_cast<std::size_t>(width) * height),
@@ -57,7 +64,7 @@ Renderer::Renderer(unsigned width, unsigned height, bool enable_ssaa, unsigned s
 Color Renderer::RednerPixel(int x, int y) const
 {
     std::minstd_rand rng;
-    if (m_indirectSamples != 0 && m_indirectBounces != 0)
+    if (m_indirectSamples != 0 && m_rouletteStartBounce != 0)
     {
         std::seed_seq seed{static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(y)};
         rng.seed(seed);
@@ -93,19 +100,12 @@ Color Renderer::RednerPixel(int x, int y) const
 Color Renderer::GetRadiance(const Ray& ray) const
 {
     std::minstd_rand rng;
-    return GetRadiance(ray, rng, m_indirectSamples, m_indirectBounces);
+    return GetRadiance(ray, rng);
 }
 
-Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng, unsigned indirect_samples,
-                            unsigned remaining_bounces) const
+Color Renderer::directRadiance(const Intersection& intersection, const glm::vec3& view_direction) const
 {
-    Intersection intersection{};
-    if (!m_scene.Intersect(ray, intersection))
-        return Color{0.0f, 0.0f, 0.0f};
-
     const Material& material = intersection.primitive->GetSceneObject()->GetMaterial();
-    const glm::vec3 view_direction = glm::normalize(-ray.direction);
-
     Color outgoing_radiance{};
     for (const std::unique_ptr<Light>& light : m_scene.GetLights())
     {
@@ -153,52 +153,79 @@ Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng, unsigned indi
         outgoing_radiance.b += brdf.b * radiance.b * cosine;
     }
 
-    if (indirect_samples == 0 || remaining_bounces == 0)
-        return outgoing_radiance;
+    return outgoing_radiance;
+}
 
-    const glm::vec3& normal = intersection.normal;
-    const glm::vec3 axis = std::abs(normal.z) < 0.999f ? glm::vec3(0, 0, 1) : glm::vec3(1, 0, 0);
-    const glm::vec3 tangent = glm::normalize(glm::cross(axis, normal));
-    const glm::vec3 bitangent = glm::cross(normal, tangent);
-    const glm::mat3 tangent_to_world(tangent, bitangent, normal);
+Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
+{
+    Intersection first_hit{};
+    if (!m_scene.Intersect(ray, first_hit))
+        return {};
 
-    const float inverse_samples = 1.0f / static_cast<float>(indirect_samples);
-    std::uniform_real_distribution<float> sample_offset(0.0f, 1.0f);
-    std::uniform_real_distribution<float> sample_phi(0.0f, glm::two_pi<float>());
-    Color indirect{};
-    for (unsigned i = 0; i < indirect_samples; ++i)
+    const glm::vec3 first_view = glm::normalize(-ray.direction);
+    Color outgoing = directRadiance(first_hit, first_view);
+    if (m_indirectSamples == 0 || m_rouletteStartBounce == 0)
+        return outgoing;
+
+    const glm::mat3 first_frame = HemisphereFrame(first_hit.normal);
+    const float inverse_samples = 1.0f / static_cast<float>(m_indirectSamples);
+    std::uniform_real_distribution<float> uniform(0.0f, 1.0f);
+    glm::dvec3 indirect_sum(0.0);
+    for (unsigned i = 0; i < m_indirectSamples; ++i)
     {
-        // 在单位圆盘上按面积分层，再将样本投影到半球，得到 pdf = cos(theta) / pi。
-        const float radius_squared = (static_cast<float>(i) + sample_offset(rng)) * inverse_samples;
-        const float phi = sample_phi(rng);
-        const float radius = std::sqrt(radius_squared);
-        const float height = std::sqrt(std::max(0.0f, 1.0f - radius_squared));
-        const glm::vec3 local_direction(radius * std::cos(phi), radius * std::sin(phi), height);
-        const glm::vec3 direction = tangent_to_world * local_direction;
-        const Color brdf = material.BRDF(normal, direction, view_direction);
-        if (brdf.r == 0.0f && brdf.g == 0.0f && brdf.b == 0.0f)
-            continue;
+        Intersection hit = first_hit;
+        glm::vec3 view = first_view;
+        glm::mat3 frame = first_frame;
+        glm::vec3 throughput(1.0f);
+        unsigned guaranteed_bounces = m_rouletteStartBounce - 1;
+        // 首次反弹在单位圆盘上按面积分层，后续方向从整个圆盘采样。
+        float radius_squared = (static_cast<float>(i) + uniform(rng)) * inverse_samples;
+        while (true)
+        {
+            const float phi = glm::two_pi<float>() * uniform(rng);
+            const float radius = std::sqrt(radius_squared);
+            const float height = std::sqrt(std::max(0.0f, 1.0f - radius_squared));
+            const glm::vec3 direction = frame * glm::vec3(radius * std::cos(phi), radius * std::sin(phi), height);
+            const Material& material = hit.primitive->GetSceneObject()->GetMaterial();
+            const Color brdf = material.BRDF(hit.normal, direction, view);
+            // 余弦加权采样使每段的 BRDF * cos(theta) / pdf 等于 pi * BRDF。
+            throughput *= glm::pi<float>() * glm::vec3(brdf.r, brdf.g, brdf.b);
+            const float max_weight = std::max({throughput.r, throughput.g, throughput.b});
+            if (max_weight == 0.0f)
+                break;
 
-        // 后续每次命中只延伸一条射线，直到达到反弹深度上限。
-        const Ray bounce_ray{intersection.position, direction};
-        const Color incoming = GetRadiance(bounce_ray, rng, 1, remaining_bounces - 1);
-        indirect.r += brdf.r * incoming.r;
-        indirect.g += brdf.g * incoming.g;
-        indirect.b += brdf.b * incoming.b;
+            if (guaranteed_bounces > 0)
+                --guaranteed_bounces;
+            else
+            {
+                const float survival = std::clamp(max_weight, 0.05f, 0.95f);
+                if (uniform(rng) >= survival)
+                    break;
+                throughput /= survival;
+            }
+
+            const Ray bounce_ray{hit.position, direction};
+            if (!m_scene.Intersect(bounce_ray, hit))
+                break;
+            view = -direction;
+            const Color direct = directRadiance(hit, view);
+            indirect_sum += glm::dvec3(throughput * glm::vec3(direct.r, direct.g, direct.b));
+            frame = HemisphereFrame(hit.normal);
+            radius_squared = uniform(rng);
+        }
     }
 
-    // cos(theta) / pdf = pi，Lambert 材质每次反弹的路径权重恰好等于反照率。
-    const float scale = glm::pi<float>() * inverse_samples;
-    outgoing_radiance.r += indirect.r * scale;
-    outgoing_radiance.g += indirect.g * scale;
-    outgoing_radiance.b += indirect.b * scale;
-    return outgoing_radiance;
+    const glm::vec3 indirect(indirect_sum / static_cast<double>(m_indirectSamples));
+    outgoing.r += indirect.r;
+    outgoing.g += indirect.g;
+    outgoing.b += indirect.b;
+    return outgoing;
 }
 
 Color Renderer::renderSample(float x, float y, std::minstd_rand& rng) const
 {
     // 生成一条从摄像机出发并穿过当前像素的世界空间射线。
-    return GetRadiance(m_camera.GetRay(x, y), rng, m_indirectSamples, m_indirectBounces);
+    return GetRadiance(m_camera.GetRay(x, y), rng);
 }
 
 void Renderer::renderWorker()

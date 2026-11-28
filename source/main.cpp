@@ -12,7 +12,7 @@ int main(int argc, char* argv[])
     constexpr bool enable_ssaa = true;
     constexpr unsigned ssaa_samples_per_axis = 4;
     constexpr unsigned indirect_samples = 64; // 设为 0 时只计算直接光照。
-    constexpr unsigned indirect_bounces = 10; // 每条间接光路径的最大反弹次数。
+    constexpr unsigned roulette_start_bounce = 4; // 从第几次反弹起使用俄罗斯轮盘。
 
     try
     {
@@ -33,7 +33,7 @@ int main(int argc, char* argv[])
         }
 
         Renderer renderer(width, height, enable_ssaa, ssaa_samples_per_axis, scene_file_path,
-                          indirect_samples, indirect_bounces);
+                          indirect_samples, roulette_start_bounce);
         return renderer.run();
     }
     catch (const std::exception& exception)

@@ -110,6 +110,29 @@ int main()
     assert(direct_renderer.GetRadiance(front_disk_ray).r > 0.0f);
     assert_color_near(direct_renderer.GetRadiance(back_disk_ray), Color{});
 
+    const Ray white_disk_ray{glm::vec3(0.0f, 0.0f, 0.5f), glm::vec3(0.0f, 0.0f, -1.0f)};
+    const Renderer indirect_disabled(1, 1, false, 1, "IndirectLightingScene.xml");
+    assert_color_near(indirect_disabled.GetRadiance(white_disk_ray), Color{});
+    const Renderer indirect_enabled(1, 1, false, 1, "IndirectLightingScene.xml", 32768, 1);
+
+    // 半径 R、距离 1 的圆盘所覆盖的方向，其余弦积分为 pi * R² / (1 + R²)。
+    // 红色圆盘半径为 1，中心半径 0.1 的区域被白色圆盘挡住了平行光。
+    const float expected_indirect = 0.8f * inverse_pi * (0.5f - 0.01f / 1.01f);
+    const Color bounced = indirect_enabled.GetRadiance(white_disk_ray);
+    assert_near(bounced.r, expected_indirect, 0.004f);
+    assert(bounced.g == 0.0f && bounced.b == 0.0f);
+    const Color bounced_pixel = indirect_enabled.RednerPixel(0, 0);
+    assert_near(bounced_pixel.r, expected_indirect, 0.004f);
+    assert(bounced_pixel.r == indirect_enabled.RednerPixel(0, 0).r);
+
+    // 从红盘的阴影处观察，白盘没有直射光，两次反弹才会带回红光。
+    const Ray red_disk_ray{white_disk_ray.origin, -white_disk_ray.direction};
+    assert_color_near(indirect_enabled.GetRadiance(red_disk_ray), Color{});
+    const Renderer two_bounces(1, 1, false, 1, "IndirectLightingScene.xml", 32768, 2);
+    const Color reflected_back = two_bounces.GetRadiance(red_disk_ray);
+    assert(reflected_back.r > 0.0f);
+    assert(reflected_back.g == 0.0f && reflected_back.b == 0.0f);
+
     const Renderer unlit_renderer(1, 1, false, 1, "scenes/dust2.xml");
     const Ray ground_ray{glm::vec3(0.0f, 0.0f, 10.0f), glm::vec3(0.0f, -1.0f, 0.0f)};
     assert_color_near(unlit_renderer.GetRadiance(ground_ray), Color{});

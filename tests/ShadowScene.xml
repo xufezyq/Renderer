@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scene>
+    <!-- 遮挡物只位于点光源和聚光灯到球体正面的路径上。 -->
+    <directional_light direction="0 0 1" radiance="0 0 0.3" />
+    <point_light position="0 2 0" intensity="0.8 0 0" attenuations="0 0 1" />
+    <spot_light direction="0 -2 3" position="0 2 0" intensity="0 0.6 0" inner_angle="25" outer_angle="40" attenuations="0 0 1" />
+    <object position="0 0 4" euler="0 0 0" scale="1">
+        <sphere radius="1" />
+    </object>
+    <object position="0 1 1.5" euler="0 0 0" scale="1">
+        <sphere radius="0.25" />
+    </object>
+    <!-- 这个小球位于侧面采样点的光源后方，不应遮挡该采样点。 -->
+    <object position="-0.4 3 -1.7" euler="0 0 0" scale="1">
+        <sphere radius="0.2" />
+    </object>
+</scene>

@@ -3,34 +3,41 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
 
 #include <MiniFB.h>
+#include <glm/gtc/constants.hpp>
 
 namespace
 {
-    std::uint8_t ToByte(float value)
+    std::uint8_t ToSrgbByte(float value)
     {
-        const float clamped = std::clamp(value, 0.0f, 1.0f);
-        return static_cast<std::uint8_t>(clamped * 255.0f);
+        const float linear = std::clamp(value, 0.0f, 1.0f);
+        const float srgb = linear <= 0.0031308f
+            ? 12.92f * linear
+            : 1.055f * std::pow(linear, 1.0f / 2.4f) - 0.055f;
+        return static_cast<std::uint8_t>(srgb * 255.0f + 0.5f);
     }
 
     std::uint32_t PackColor(const Color& color)
     {
         return (0xFFu << 24) |
-               (static_cast<std::uint32_t>(ToByte(color.r)) << 16) |
-               (static_cast<std::uint32_t>(ToByte(color.g)) << 8) |
-               static_cast<std::uint32_t>(ToByte(color.b));
+               (static_cast<std::uint32_t>(ToSrgbByte(color.r)) << 16) |
+               (static_cast<std::uint32_t>(ToSrgbByte(color.g)) << 8) |
+               static_cast<std::uint32_t>(ToSrgbByte(color.b));
     }
-
 }
 
-Renderer::Renderer(unsigned width, unsigned height, bool enable_ssaa, unsigned samples_per_axis, const std::string& scene_file_path)
+Renderer::Renderer(unsigned width, unsigned height, bool enable_ssaa, unsigned samples_per_axis,
+                   const std::string& scene_file_path, unsigned indirect_samples, unsigned indirect_bounces)
     : m_scene(),
       m_enableSsaa(enable_ssaa),
       m_samplesPerAxis(samples_per_axis),
+      m_indirectSamples(indirect_samples),
+      m_indirectBounces(indirect_bounces),
       m_viewportWidth(width),
       m_viewportHeight(height),
       m_displayBuffer(static_cast<std::size_t>(width) * height),
@@ -49,9 +56,16 @@ Renderer::Renderer(unsigned width, unsigned height, bool enable_ssaa, unsigned s
 
 Color Renderer::RednerPixel(int x, int y) const
 {
+    std::minstd_rand rng;
+    if (m_indirectSamples != 0 && m_indirectBounces != 0)
+    {
+        std::seed_seq seed{static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(y)};
+        rng.seed(seed);
+    }
+
     if (!m_enableSsaa)
     {
-        return renderSample(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f);
+        return renderSample(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f, rng);
     }
 
     const float samples_per_axis = static_cast<float>(m_samplesPerAxis);
@@ -65,7 +79,7 @@ Color Renderer::RednerPixel(int x, int y) const
         {
             const float offset_x = (static_cast<float>(sample_x) + 0.5f) * sample_scale;
             const float offset_y = (static_cast<float>(sample_y) + 0.5f) * sample_scale;
-            const Color sample_color = renderSample(static_cast<float>(x) + offset_x, static_cast<float>(y) + offset_y);
+            const Color sample_color = renderSample(static_cast<float>(x) + offset_x, static_cast<float>(y) + offset_y, rng);
 
             accumulated_color.r += sample_color.r * sample_weight;
             accumulated_color.g += sample_color.g * sample_weight;
@@ -77,6 +91,13 @@ Color Renderer::RednerPixel(int x, int y) const
 }
 
 Color Renderer::GetRadiance(const Ray& ray) const
+{
+    std::minstd_rand rng;
+    return GetRadiance(ray, rng, m_indirectSamples, m_indirectBounces);
+}
+
+Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng, unsigned indirect_samples,
+                            unsigned remaining_bounces) const
 {
     Intersection intersection{};
     if (!m_scene.Intersect(ray, intersection))
@@ -131,13 +152,53 @@ Color Renderer::GetRadiance(const Ray& ray) const
         outgoing_radiance.g += brdf.g * radiance.g * cosine;
         outgoing_radiance.b += brdf.b * radiance.b * cosine;
     }
+
+    if (indirect_samples == 0 || remaining_bounces == 0)
+        return outgoing_radiance;
+
+    const glm::vec3& normal = intersection.normal;
+    const glm::vec3 axis = std::abs(normal.z) < 0.999f ? glm::vec3(0, 0, 1) : glm::vec3(1, 0, 0);
+    const glm::vec3 tangent = glm::normalize(glm::cross(axis, normal));
+    const glm::vec3 bitangent = glm::cross(normal, tangent);
+    const glm::mat3 tangent_to_world(tangent, bitangent, normal);
+
+    const float inverse_samples = 1.0f / static_cast<float>(indirect_samples);
+    std::uniform_real_distribution<float> sample_offset(0.0f, 1.0f);
+    std::uniform_real_distribution<float> sample_phi(0.0f, glm::two_pi<float>());
+    Color indirect{};
+    for (unsigned i = 0; i < indirect_samples; ++i)
+    {
+        // 在单位圆盘上按面积分层，再将样本投影到半球，得到 pdf = cos(theta) / pi。
+        const float radius_squared = (static_cast<float>(i) + sample_offset(rng)) * inverse_samples;
+        const float phi = sample_phi(rng);
+        const float radius = std::sqrt(radius_squared);
+        const float height = std::sqrt(std::max(0.0f, 1.0f - radius_squared));
+        const glm::vec3 local_direction(radius * std::cos(phi), radius * std::sin(phi), height);
+        const glm::vec3 direction = tangent_to_world * local_direction;
+        const Color brdf = material.BRDF(normal, direction, view_direction);
+        if (brdf.r == 0.0f && brdf.g == 0.0f && brdf.b == 0.0f)
+            continue;
+
+        // 后续每次命中只延伸一条射线，直到达到反弹深度上限。
+        const Ray bounce_ray{intersection.position, direction};
+        const Color incoming = GetRadiance(bounce_ray, rng, 1, remaining_bounces - 1);
+        indirect.r += brdf.r * incoming.r;
+        indirect.g += brdf.g * incoming.g;
+        indirect.b += brdf.b * incoming.b;
+    }
+
+    // cos(theta) / pdf = pi，Lambert 材质每次反弹的路径权重恰好等于反照率。
+    const float scale = glm::pi<float>() * inverse_samples;
+    outgoing_radiance.r += indirect.r * scale;
+    outgoing_radiance.g += indirect.g * scale;
+    outgoing_radiance.b += indirect.b * scale;
     return outgoing_radiance;
 }
 
-Color Renderer::renderSample(float x, float y) const
+Color Renderer::renderSample(float x, float y, std::minstd_rand& rng) const
 {
     // 生成一条从摄像机出发并穿过当前像素的世界空间射线。
-    return GetRadiance(m_camera.GetRay(x, y));
+    return GetRadiance(m_camera.GetRay(x, y), rng, m_indirectSamples, m_indirectBounces);
 }
 
 void Renderer::renderWorker()

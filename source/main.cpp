@@ -1,16 +1,18 @@
 #include "Renderer.h"
 
+#include <exception>
 #include <iostream>
-#include <stdexcept>
 #include <string>
 
 int main(int argc, char* argv[])
 {
-    unsigned width = 800;
-    unsigned height = 450;
-    std::string scene_file_path = "scenes/cornell_box.xml";
-    constexpr bool enable_ssaa = false;
-    constexpr unsigned ssaa_samples_per_axis = 8;
+    unsigned width = 1920;
+    unsigned height = 1080;
+    std::string scene_file_path = "scenes/cornell_box_color_bleeding.xml";
+    constexpr bool enable_ssaa = true;
+    constexpr unsigned ssaa_samples_per_axis = 4;
+    constexpr unsigned indirect_samples = 64; // 设为 0 时只计算直接光照。
+    constexpr unsigned indirect_bounces = 10; // 每条间接光路径的最大反弹次数。
 
     try
     {
@@ -30,7 +32,8 @@ int main(int argc, char* argv[])
             return 1;
         }
 
-        Renderer renderer(width, height, enable_ssaa, ssaa_samples_per_axis, scene_file_path);
+        Renderer renderer(width, height, enable_ssaa, ssaa_samples_per_axis, scene_file_path,
+                          indirect_samples, indirect_bounces);
         return renderer.run();
     }
     catch (const std::exception& exception)

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scene>
+    <!-- 右侧交点到平行光的路径被小球挡住，左侧交点不受遮挡。 -->
+    <directional_light direction="0 0 1" radiance="0.5 0.5 0.5" />
+    <object position="0 0 4" euler="0 0 0" scale="1">
+        <sphere radius="1" />
+    </object>
+    <object position="0.8 0 2.5" euler="0 0 0" scale="1">
+        <sphere radius="0.2" />
+    </object>
+</scene>

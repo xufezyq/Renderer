@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scene version="2">
+    <materials>
+        <material name="white" type="lambert" albedo="0.8 0.8 0.8" />
+        <material name="red" type="lambert" albedo="0.5 0 0" />
+    </materials>
+    <camera position="0 0 0.5" forward="0 0 -1" up="0 1 0" fov="60" />
+    <lights>
+        <directional direction="0 0 1" radiance="2 2 2" />
+    </lights>
+    <objects>
+        <object material="white">
+            <disk radius="0.1" />
+        </object>
+        <object material="red" position="0 0 1" euler="0 180 0">
+            <disk radius="1" />
+        </object>
+    </objects>
+</scene>

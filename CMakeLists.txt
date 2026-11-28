@@ -14,6 +14,7 @@ file(GLOB_RECURSE APP_SOURCES CONFIGURE_DEPENDS
 set(SCENE_NAMES
     scene.xml
     cornell_box.xml
+    cornell_box_color_bleeding.xml
     cornell_box_all.xml
     cornell_box_directional.xml
     cornell_box_point.xml
@@ -186,6 +187,8 @@ configure_file("${CMAKE_SOURCE_DIR}/tests/DirectionalShadowScene.xml" "${CMAKE_C
 add_custom_command(TARGET RendererTests POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/DirectionalShadowScene.xml" "$<TARGET_FILE_DIR:RendererTests>/DirectionalShadowScene.xml")
 configure_file("${CMAKE_SOURCE_DIR}/tests/DirectLightingScene.xml" "${CMAKE_CURRENT_BINARY_DIR}/DirectLightingScene.xml" COPYONLY)
 add_custom_command(TARGET RendererTests POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/DirectLightingScene.xml" "$<TARGET_FILE_DIR:RendererTests>/DirectLightingScene.xml")
+configure_file("${CMAKE_SOURCE_DIR}/tests/IndirectLightingScene.xml" "${CMAKE_CURRENT_BINARY_DIR}/IndirectLightingScene.xml" COPYONLY)
+add_custom_command(TARGET RendererTests POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/IndirectLightingScene.xml" "$<TARGET_FILE_DIR:RendererTests>/IndirectLightingScene.xml")
 
 foreach(target FortuneRenderer MaterialTests SceneTests RendererTests)
     add_custom_command(TARGET ${target} POST_BUILD

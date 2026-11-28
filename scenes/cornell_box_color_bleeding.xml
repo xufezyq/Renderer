@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scene version="2">
+    <materials>
+        <material name="plaster" type="lambert" albedo="0.36 0.36 0.36" />
+        <material name="red" type="lambert" albedo="0.48 0.035 0.025" />
+        <material name="blue" type="lambert" albedo="0.033 0.033 0.46" />
+        <material name="chalk" type="lambert" albedo="0.78 0.78 0.78" />
+        <material name="charcoal" type="lambert" albedo="0.17 0.17 0.17" />
+    </materials>
+    <camera position="0 0 0" forward="0 0 1" up="0 1 0" fov="60" />
+    <lights>
+        <point position="0 1.42 3.85" intensity="7 7 7"
+               constant="0.18" linear="0" quadratic="1" />
+        <point position="-0.77 0.40 4.54" intensity="2.2 2.2 2.2"
+               constant="0.25" linear="0" quadratic="1" />
+    </lights>
+    <objects>
+        <object material="plaster">
+            <!-- Floor, ceiling and back wall face into the box. -->
+            <triangle v0="-2.2 -1.45 2.45" v1="2.2 -1.45 5.4" v2="2.2 -1.45 2.45" />
+            <triangle v0="-2.2 -1.45 2.45" v1="-2.2 -1.45 5.4" v2="2.2 -1.45 5.4" />
+            <triangle v0="-2.2 1.82 2.45" v1="2.2 1.82 2.45" v2="2.2 1.82 5.4" />
+            <triangle v0="-2.2 1.82 2.45" v1="2.2 1.82 5.4" v2="-2.2 1.82 5.4" />
+            <triangle v0="-2.2 -1.45 5.4" v1="2.2 1.82 5.4" v2="2.2 -1.45 5.4" />
+            <triangle v0="-2.2 -1.45 5.4" v1="-2.2 1.82 5.4" v2="2.2 1.82 5.4" />
+        </object>
+        <object material="red">
+            <triangle v0="-2.2 -1.45 2.45" v1="-2.2 1.82 5.4" v2="-2.2 -1.45 5.4" />
+            <triangle v0="-2.2 -1.45 2.45" v1="-2.2 1.82 2.45" v2="-2.2 1.82 5.4" />
+        </object>
+        <object material="blue">
+            <triangle v0="2.2 -1.45 2.45" v1="2.2 -1.45 5.4" v2="2.2 1.82 5.4" />
+            <triangle v0="2.2 -1.45 2.45" v1="2.2 1.82 5.4" v2="2.2 1.82 2.45" />
+        </object>
+        <object material="chalk" position="-0.86 -0.8 4.43">
+            <sphere radius="0.65" />
+        </object>
+        <object material="charcoal" position="0.91 -0.8 3.55">
+            <sphere radius="0.65" />
+        </object>
+    </objects>
+</scene>

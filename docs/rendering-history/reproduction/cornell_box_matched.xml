@@ -1,21 +1,25 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="UTF-8"?>
 <scene>
-    <object position="0 0.2 0.5" scale="0.6" euler="0 0 0">
-        <triangle v0="-3 -2.5 3" v1="3 -2.5 9" v2="3 -2.5 3" />
-        <triangle v0="-3 -2.5 3" v1="-3 -2.5 9" v2="3 -2.5 9" />
-        <triangle v0="-3 2.5 3" v1="3 2.5 3" v2="3 2.5 9" />
-        <triangle v0="-3 2.5 3" v1="3 2.5 9" v2="-3 2.5 9" />
-        <triangle v0="-3 -2.5 9" v1="3 2.5 9" v2="3 -2.5 9" />
-        <triangle v0="-3 -2.5 9" v1="-3 2.5 9" v2="3 2.5 9" />
-        <triangle v0="-3 -2.5 3" v1="-3 2.5 9" v2="-3 -2.5 9" />
-        <triangle v0="-3 -2.5 3" v1="-3 2.5 3" v2="-3 2.5 9" />
-        <triangle v0="3 -2.5 3" v1="3 -2.5 9" v2="3 2.5 9" />
-        <triangle v0="3 -2.5 3" v1="3 2.5 9" v2="3 2.5 3" />
+    <object position="0 0 0" euler="0 0 0" scale="1">
+        <triangle v0="-2.2 -1.45 2.45" v1="2.2 -1.45 5.4" v2="2.2 -1.45 2.45" />
+        <triangle v0="-2.2 -1.45 2.45" v1="-2.2 -1.45 5.4" v2="2.2 -1.45 5.4" />
+        <triangle v0="-2.2 1.82 2.45" v1="2.2 1.82 2.45" v2="2.2 1.82 5.4" />
+        <triangle v0="-2.2 1.82 2.45" v1="2.2 1.82 5.4" v2="-2.2 1.82 5.4" />
+        <triangle v0="-2.2 -1.45 5.4" v1="2.2 1.82 5.4" v2="2.2 -1.45 5.4" />
+        <triangle v0="-2.2 -1.45 5.4" v1="-2.2 1.82 5.4" v2="2.2 1.82 5.4" />
     </object>
-    <object position="-0.8 -0.7 4.0" euler="0 0 0" scale="1">
-        <sphere radius="0.45" />
+    <object position="0 0 0" euler="0 0 0" scale="1">
+        <triangle v0="-2.2 -1.45 2.45" v1="-2.2 1.82 5.4" v2="-2.2 -1.45 5.4" />
+        <triangle v0="-2.2 -1.45 2.45" v1="-2.2 1.82 2.45" v2="-2.2 1.82 5.4" />
     </object>
-    <object position="0.8 -0.4 4.6" euler="0 0 0" scale="1">
-        <sphere radius="0.55" />
+    <object position="0 0 0" euler="0 0 0" scale="1">
+        <triangle v0="2.2 -1.45 2.45" v1="2.2 -1.45 5.4" v2="2.2 1.82 5.4" />
+        <triangle v0="2.2 -1.45 2.45" v1="2.2 1.82 5.4" v2="2.2 1.82 2.45" />
+    </object>
+    <object position="-0.86 -0.8 4.43" euler="0 0 0" scale="1">
+        <sphere radius="0.65" />
+    </object>
+    <object position="0.91 -0.8 3.55" euler="0 0 0" scale="1">
+        <sphere radius="0.65" />
     </object>
 </scene>

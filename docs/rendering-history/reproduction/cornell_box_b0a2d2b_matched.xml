@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scene version="2">
+    <camera position="0 0 0" forward="0 0 1" up="0 1 0" fov="60" />
+    <lights>
+        <directional direction="0.34 -0.52 0.87" radiance="0.46 0.425 0.37" />
+        <point position="-1.03 0.85 3.14" intensity="0.78 0.92 1.14" constant="1.55" linear="0.12" quadratic="0.20" />
+        <spot position="1.35 1.35 2.80" direction="-0.36 -2.0 1.1" intensity="0.98 0.73 0.48" inner_angle="13" outer_angle="32" constant="1.55" linear="0.09" quadratic="0.13" />
+    </lights>
+    <objects>
+        <object>
+            <triangle v0="-2.2 -1.45 2.45" v1="2.2 -1.45 5.4" v2="2.2 -1.45 2.45" />
+            <triangle v0="-2.2 -1.45 2.45" v1="-2.2 -1.45 5.4" v2="2.2 -1.45 5.4" />
+            <triangle v0="-2.2 1.82 2.45" v1="2.2 1.82 2.45" v2="2.2 1.82 5.4" />
+            <triangle v0="-2.2 1.82 2.45" v1="2.2 1.82 5.4" v2="-2.2 1.82 5.4" />
+            <triangle v0="-2.2 -1.45 5.4" v1="2.2 1.82 5.4" v2="2.2 -1.45 5.4" />
+            <triangle v0="-2.2 -1.45 5.4" v1="-2.2 1.82 5.4" v2="2.2 1.82 5.4" />
+        </object>
+        <object>
+            <triangle v0="-2.2 -1.45 2.45" v1="-2.2 1.82 5.4" v2="-2.2 -1.45 5.4" />
+            <triangle v0="-2.2 -1.45 2.45" v1="-2.2 1.82 2.45" v2="-2.2 1.82 5.4" />
+        </object>
+        <object>
+            <triangle v0="2.2 -1.45 2.45" v1="2.2 -1.45 5.4" v2="2.2 1.82 5.4" />
+            <triangle v0="2.2 -1.45 2.45" v1="2.2 1.82 5.4" v2="2.2 1.82 2.45" />
+        </object>
+        <object position="-0.86 -0.8 4.43">
+            <sphere radius="0.65" />
+        </object>
+        <object position="0.91 -0.8 3.55">
+            <sphere radius="0.65" />
+        </object>
+    </objects>
+</scene>

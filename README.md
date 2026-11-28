@@ -85,7 +85,7 @@ BRDF 的三个向量必须是同一坐标空间内的单位向量，光照方向
 FortuneRenderer.exe scenes/dust2.xml
 ```
 
-从 OBJ 转换出的模型场景可以这样运行：
+街景模型 `dust2_model.xml` 使用七种 Lambert 材质。赤陶和蓝灰抹灰墙区分了两排建筑，浅灰泥与石灰岩构成其余墙面，坡道、木箱和漆面金属构件分别绑定独立材质。可在同机位的[直接光照与间接光照对照图](docs/rendering-history/dust2-materials-comparison.png)中查看暗部的反射光。
 
 ```powershell
 FortuneRenderer.exe scenes/dust2_model.xml
@@ -102,7 +102,7 @@ FortuneRenderer.exe scenes/dust2_model.xml
 
 例如：`FortuneRenderer.exe scenes/dust2_model_spot.xml`。平行光使用偏暖的颜色，点光源偏冷，聚光灯偏暖，便于在合并图中辨认各自的照明区域。Cornell 的点光位于左侧球体前方，聚光灯从右上方照向右侧球体与地面；Dust2 的点光在相机前方形成局部亮区，聚光灯照向道路中央。每组的 `all` 版与三个单灯版使用完全相同的对应光源参数，相机和几何体也一致；`scenes/cornell_box.xml` 与 `scenes/dust2_model.xml` 的光源配置分别与各自的 `all` 版一致。
 
-场景使用当前渲染器支持的三角形和球体搭建了 T 出生点、Mid 双门、A Long、A Short、B Tunnel 以及 A/B 点位。它是用于验证 XML 场景组织和射线求交的 blockout，使用统一的沙色漫反射材质，不包含纹理或完整的游戏地图细节。
+简化场景 `dust2.xml` 使用三角形和球体搭建了 T 出生点、Mid 双门、A Long、A Short、B Tunnel 以及 A/B 点位。它是用于验证 XML 场景组织和射线求交的 blockout，使用统一的沙色漫反射材质，不包含纹理或完整的游戏地图细节。
 
 Dust2 的 `<camera>` 元素设置了高空全景视角；可以调整 `position`、`forward` 和 `fov` 改变观察角度。没有 `<camera>` 的场景使用默认的原点摄像机。
 

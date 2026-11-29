@@ -452,7 +452,7 @@
     "window_image": "windows/19_dust2_model_mirror.png",
     "width": 1920,
     "height": 1080,
-    "window_title": "FortuneRenderer - Render time: 35321.19 ms",
+    "window_title": "FortuneRenderer - Render time: 33178.24 ms",
     "ssaa_per_axis": 2,
     "indirect_samples": 64,
     "roulette_start_bounce": 4,
@@ -464,10 +464,10 @@
       "64",
       "2"
     ],
-    "scene_sha256": "1df86cad3b64649472b93eb6167d876ee0547f1a1b990681011ae50cf23de37b",
-    "sha256": "a14723f881e2bc26067ff7067a513ab7bb9bb9170a943a0a61d732f581d524b1",
-    "title": "Dust2 · 坡道镜面球",
-    "description": "街景原机位和灯光下，坡道上的银色导体镜面球映出建筑和路面。",
+    "scene_sha256": "5151e819bef130c326f0a0db70b10aca3553aa6d26921eb0e9cd6e45963a9e72",
+    "sha256": "e8dee4b0127249f2d9c1dde99405ad1bee0b09600ee42b468bfba86818d8314e",
+    "title": "Dust2 · 高平台镜面球",
+    "description": "街景原机位和灯光下，中央高平台上的银色导体镜面球映出建筑和路面。",
     "message": "导体镜面追踪。2×2 SSAA，每条相机射线 64 条漫反射间接路径，从第 4 次漫反射反弹起使用俄罗斯轮盘。"
   }
 ]

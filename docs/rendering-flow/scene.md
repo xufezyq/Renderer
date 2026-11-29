@@ -5,7 +5,7 @@
 ```mermaid
 flowchart TD
     File["Scene::LoadSceneFromXML 读取文件"] --> Parse["XmlParser 解析元素树，校验 scene 根节点和版本"]
-    Parse --> Materials["在临时 Scene 中先建立命名材质表"]
+    Parse --> Materials["按 XML 类型建立 Lambert、绝缘体镜面或导体镜面材质"]
     Materials --> Read["读取相机设置，遍历其余场景元素"]
     Read --> Camera["相机位置、朝向、上向量和垂直视场角"]
     Read --> Light["LoadLight 创建平行光、点光或聚光灯"]

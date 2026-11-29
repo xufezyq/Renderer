@@ -198,6 +198,9 @@ namespace
             R"(<scene><materials /><materials /></scene>)",
             R"(<scene><materials><unknown /></materials></scene>)",
             R"(<scene><materials><material name="paint" type="unknown" albedo="1 1 1" /></materials></scene>)",
+            R"(<scene><materials><material name="bad" type="dielectric_mirror" ior="0" /></materials></scene>)",
+            R"(<scene><materials><material name="bad" type="conductor_mirror" eta="1 1 1" k="1 -1 1" /></materials></scene>)",
+            R"(<scene><materials><material name="bad" type="conductor_mirror" eta="1 1 1" /></materials></scene>)",
             R"(<scene><materials><material type="lambert" albedo="1 1 1" /></materials></scene>)",
             R"(<scene><materials><material name="" type="lambert" albedo="1 1 1" /></materials></scene>)",
             R"(<scene><materials><material name="paint" albedo="1 1 1" /></materials></scene>)",
@@ -259,6 +262,15 @@ int main()
     test_scene_material_lifetime();
     test_scene_material_xml();
     test_bundled_material_scenes();
+    const DielectricMirrorMaterial glass(1.5f);
+    assert_color_near(glass.Fresnel(1.0f), {0.04f, 0.04f, 0.04f});
+    assert_color_near(glass.Fresnel(0.5f), {0.0891867f, 0.0891867f, 0.0891867f});
+    assert_color_near(glass.Fresnel(0.0f), {1, 1, 1});
+    assert_color_near(DielectricMirrorMaterial(1.0f).Fresnel(0.0f), {});
+    assert_color_near(DielectricMirrorMaterial(0.75f).Fresnel(0.5f), {1, 1, 1});
+    const ConductorMirrorMaterial metal({1, 2, 3}, {2, 1, 0});
+    assert_color_near(metal.Fresnel(1.0f), {0.5f, 0.2f, 0.25f});
+    assert_color_near(metal.Fresnel(0.0f), {1, 1, 1});
     const glm::vec3 normal(0.0f, 1.0f, 0.0f);
     const glm::vec3 oblique = glm::normalize(glm::vec3(1.0f, 1.0f, 0.0f));
     const float pi = std::acos(-1.0f);

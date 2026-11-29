@@ -2,8 +2,27 @@
 
 #include <glm/gtc/constants.hpp>
 
+#include <algorithm>
 #include <cmath>
+#include <complex>
 #include <stdexcept>
+
+namespace
+{
+    // 空气入射。q 是介质内波矢的法向分量，复数平方根同时涵盖全反射。
+    float FresnelReflectance(float cosine, double eta, double k)
+    {
+        if (eta == 1.0 && k == 0.0)
+            return 0.0f;
+        const double c = std::clamp<double>(cosine, 0.0, 1.0);
+        const std::complex<double> index(eta, k);
+        const auto q = std::sqrt((index - 1.0) * (index + 1.0) + c * c);
+        const auto p = index * index * c;
+        const double power_s = std::norm((c - q) / (c + q));
+        const double power_p = std::norm((p - q) / (p + q));
+        return static_cast<float>(std::clamp(0.5 * (power_s + power_p), 0.0, 1.0));
+    }
+}
 
 LambertMaterial::LambertMaterial(const Color& albedo)
     : m_albedo(albedo)
@@ -29,4 +48,34 @@ Color LambertMaterial::BRDF(const glm::vec3& normal, const glm::vec3& incoming, 
 
     const float inverse_pi = glm::one_over_pi<float>();
     return Color{m_albedo.r * inverse_pi, m_albedo.g * inverse_pi, m_albedo.b * inverse_pi};
+}
+
+DielectricMirrorMaterial::DielectricMirrorMaterial(float ior) : m_ior(ior)
+{
+    if (!std::isfinite(ior) || ior <= 0.0f)
+        throw std::invalid_argument("Dielectric ior must be finite and positive");
+}
+
+Color DielectricMirrorMaterial::Fresnel(float cosine) const
+{
+    const float weight = FresnelReflectance(cosine, m_ior, 0.0);
+    return {weight, weight, weight};
+}
+
+ConductorMirrorMaterial::ConductorMirrorMaterial(const Color& eta, const Color& k)
+    : m_eta(eta), m_k(k)
+{
+    for (float value : {eta.r, eta.g, eta.b})
+        if (!std::isfinite(value) || value <= 0.0f)
+            throw std::invalid_argument("Conductor eta must be finite and positive");
+    for (float value : {k.r, k.g, k.b})
+        if (!std::isfinite(value) || value < 0.0f)
+            throw std::invalid_argument("Conductor k must be finite and nonnegative");
+}
+
+Color ConductorMirrorMaterial::Fresnel(float cosine) const
+{
+    return {FresnelReflectance(cosine, m_eta.r, m_k.r),
+            FresnelReflectance(cosine, m_eta.g, m_k.g),
+            FresnelReflectance(cosine, m_eta.b, m_k.b)};
 }

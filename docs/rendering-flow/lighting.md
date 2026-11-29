@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart TD
-    Begin["directRadiance 从命中图元取得材质，累加器置零"] --> Next{"还有光源？"}
+    Begin["抵达漫反射表面后，directRadiance 取得材质，累加器置零"] --> Next{"还有光源？"}
     Next -->|否| Done["返回直接出射辐射亮度"]
     Next -->|是| Light["Light::GetRadiance 计算该灯在命中点的入射辐射亮度 Li"]
     Light -->|Li 为零| Next

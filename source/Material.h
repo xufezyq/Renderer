@@ -27,3 +27,32 @@ public:
 private:
     Color m_albedo;
 };
+
+class MirrorMaterial : public Material
+{
+public:
+    // 理想镜面的连续 BRDF 为零，离散反射方向的权重由 Fresnel 给出。
+    Color BRDF(const glm::vec3&, const glm::vec3&, const glm::vec3&) const final { return {}; }
+    virtual Color Fresnel(float cosine) const = 0;
+};
+
+class DielectricMirrorMaterial final : public MirrorMaterial
+{
+public:
+    explicit DielectricMirrorMaterial(float ior);
+    Color Fresnel(float cosine) const override;
+
+private:
+    float m_ior;
+};
+
+class ConductorMirrorMaterial final : public MirrorMaterial
+{
+public:
+    ConductorMirrorMaterial(const Color& eta, const Color& k);
+    Color Fresnel(float cosine) const override;
+
+private:
+    Color m_eta;
+    Color m_k;
+};

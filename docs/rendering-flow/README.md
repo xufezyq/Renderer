@@ -11,7 +11,10 @@ flowchart TD
     Pixel --> Ray["Camera::GetRay 生成世界空间射线"]
     Ray --> Hit{"Scene::Intersect 找到最近命中点？"}
     Hit -->|否| Black["样本返回黑色"]
-    Hit -->|是| Shade["GetRadiance 计算直接光照；按设置采样间接反弹"]
+    Hit -->|是| Mirror{"理想镜面？"}
+    Mirror -->|是| Reflect["按菲涅尔反射率更新权重，追踪反射射线"]
+    Reflect --> Hit
+    Mirror -->|否| Shade["按路径权重累加直接光照和可选的间接光照"]
     Black --> Avg["在像素内平均线性 RGB"]
     Shade --> Avg
     Avg --> Pack["工作线程转换为 sRGB，提交像素及索引"]

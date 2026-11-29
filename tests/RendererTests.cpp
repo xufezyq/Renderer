@@ -92,6 +92,19 @@ int main()
     assert_color_near(directional_shadow_renderer.GetRadiance(unblocked_directional_ray), Color{0.3f * inverse_pi, 0.3f * inverse_pi, 0.3f * inverse_pi});
 
     const Renderer direct_renderer(1, 1, false, 1, "DirectLightingScene.xml");
+    // 两个球正前方的射线均原路反射到相机后面的墙。直接观察同一墙点可得参考亮度。
+    const Renderer mirrors(1, 1, false, 1, "scenes/cornell_box_mirrors.xml");
+    for (float x : {-0.82f, 0.82f})
+    {
+        const glm::vec3 origin(x, -0.55f, 0.0f);
+        const Color wall = mirrors.GetRadiance(Ray{origin, {0, 0, -1}});
+        assert(wall.r > 0 && wall.g > 0 && wall.b > 0);
+        const Color f = x < 0 ? Color{0.04f, 0.04f, 0.04f}
+                              : ConductorMirrorMaterial({0.25f, 0.9f, 1.1f}, {3.4f, 2.4f, 2.1f}).Fresnel(1);
+        assert_color_near(mirrors.GetRadiance(Ray{origin, {0, 0, 1}}), {wall.r * f.r, wall.g * f.g, wall.b * f.b});
+    }
+    // 双球之间沿球心连线反射，始终遇不到漫反射表面。
+    assert_color_near(mirrors.GetRadiance(Ray{{0, -0.55f, 3.8f}, {1, 0, 0}}), {});
     // 球体正面的交点为 (0, 0, 2)：点光距离为 2，聚光距离为 4，余弦均为 1。
     const Color expected_direct{
         0.8f * inverse_pi * (8.0f + 4.0f / 5.0f + 6.0f / 7.0f),

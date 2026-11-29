@@ -156,41 +156,14 @@ Color Renderer::directRadiance(const Intersection& intersection, const glm::vec3
     return outgoing_radiance;
 }
 
-bool Renderer::traceThroughMirrors(Ray ray, Intersection& hit, glm::vec3& view, glm::vec3& throughput) const
-{
-    // 两面相对的理想镜可以构成无限路径。此上限仅用于连续镜面段。
-    constexpr unsigned max_mirror_bounces = 64;
-    for (unsigned bounce = 0; m_scene.Intersect(ray, hit); ++bounce)
-    {
-        view = glm::normalize(-ray.direction);
-        const auto* mirror = dynamic_cast<const MirrorMaterial*>(&hit.primitive->GetSceneObject()->GetMaterial());
-        if (!mirror)
-            return true;
-
-        const float cosine = glm::dot(hit.normal, view);
-        if (cosine <= 0.0f || bounce == max_mirror_bounces)
-            return false;
-        const Color weight = mirror->Fresnel(cosine);
-        throughput *= glm::vec3(weight.r, weight.g, weight.b);
-        if (throughput == glm::vec3(0.0f))
-            return false;
-        ray = Ray{hit.position, glm::reflect(-view, hit.normal)};
-    }
-    return false;
-}
-
 Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
 {
     Intersection first_hit{};
-    glm::vec3 first_view;
-    glm::vec3 first_weight(1.0f);
-    if (!traceThroughMirrors(ray, first_hit, first_view, first_weight))
+    if (!m_scene.Intersect(ray, first_hit))
         return {};
 
+    const glm::vec3 first_view = glm::normalize(-ray.direction);
     Color outgoing = directRadiance(first_hit, first_view);
-    outgoing.r *= first_weight.r;
-    outgoing.g *= first_weight.g;
-    outgoing.b *= first_weight.b;
     if (m_indirectSamples == 0 || m_rouletteStartBounce == 0)
         return outgoing;
 
@@ -203,7 +176,7 @@ Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
         Intersection hit = first_hit;
         glm::vec3 view = first_view;
         glm::mat3 frame = first_frame;
-        glm::vec3 throughput = first_weight;
+        glm::vec3 throughput(1.0f);
         unsigned guaranteed_bounces = m_rouletteStartBounce - 1;
         // 首次反弹在单位圆盘上按面积分层，后续方向从整个圆盘采样。
         float radius_squared = (static_cast<float>(i) + uniform(rng)) * inverse_samples;
@@ -232,8 +205,9 @@ Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
             }
 
             const Ray bounce_ray{hit.position, direction};
-            if (!traceThroughMirrors(bounce_ray, hit, view, throughput))
+            if (!m_scene.Intersect(bounce_ray, hit))
                 break;
+            view = -direction;
             const Color direct = directRadiance(hit, view);
             indirect_sum += glm::dvec3(throughput * glm::vec3(direct.r, direct.g, direct.b));
             frame = HemisphereFrame(hit.normal);

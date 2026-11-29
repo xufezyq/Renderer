@@ -9,6 +9,20 @@
 
 namespace
 {
+    float MirrorCosine(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing)
+    {
+        const float cosine = glm::dot(normal, incoming);
+        if (cosine <= 0.0f || glm::dot(normal, outgoing) <= 0.0f)
+            return 0.0f;
+
+        // 容差只用于比较浮点单位方向，不表示材质粗糙度。
+        constexpr float direction_tolerance = 1.0e-6f;
+        const glm::vec3 difference = incoming - glm::reflect(-outgoing, normal);
+        if (glm::dot(difference, difference) > direction_tolerance * direction_tolerance)
+            return 0.0f;
+        return cosine;
+    }
+
     // 空气入射。q 是介质内波矢的法向分量，复数平方根同时涵盖全反射。
     float FresnelReflectance(float cosine, double eta, double k)
     {
@@ -56,10 +70,14 @@ DielectricMirrorMaterial::DielectricMirrorMaterial(float ior) : m_ior(ior)
         throw std::invalid_argument("Dielectric ior must be finite and positive");
 }
 
-Color DielectricMirrorMaterial::Fresnel(float cosine) const
+Color DielectricMirrorMaterial::BRDF(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing) const
 {
-    const float weight = FresnelReflectance(cosine, m_ior, 0.0);
-    return {weight, weight, weight};
+    const float cosine = MirrorCosine(normal, incoming, outgoing);
+    if (cosine == 0.0f)
+        return {};
+
+    const float coefficient = FresnelReflectance(cosine, m_ior, 0.0) / cosine;
+    return {coefficient, coefficient, coefficient};
 }
 
 ConductorMirrorMaterial::ConductorMirrorMaterial(const Color& eta, const Color& k)
@@ -73,9 +91,13 @@ ConductorMirrorMaterial::ConductorMirrorMaterial(const Color& eta, const Color& 
             throw std::invalid_argument("Conductor k must be finite and nonnegative");
 }
 
-Color ConductorMirrorMaterial::Fresnel(float cosine) const
+Color ConductorMirrorMaterial::BRDF(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing) const
 {
-    return {FresnelReflectance(cosine, m_eta.r, m_k.r),
-            FresnelReflectance(cosine, m_eta.g, m_k.g),
-            FresnelReflectance(cosine, m_eta.b, m_k.b)};
+    const float cosine = MirrorCosine(normal, incoming, outgoing);
+    if (cosine == 0.0f)
+        return {};
+
+    return {FresnelReflectance(cosine, m_eta.r, m_k.r) / cosine,
+            FresnelReflectance(cosine, m_eta.g, m_k.g) / cosine,
+            FresnelReflectance(cosine, m_eta.b, m_k.b) / cosine};
 }

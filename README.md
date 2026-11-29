@@ -39,7 +39,7 @@ BRDF 的三个向量必须是同一坐标空间内的单位向量，光照方向
 
 渲染器使用 `GetRadiance` 计算表面朝相机方向反射的辐射亮度。计算直接光照时，对每个可见光源逐通道累加 `BRDF(N, L, V) * Li * max(dot(N, L), 0)`，其中 `V` 是射线方向的反方向并归一化，`Li` 已包含光源的距离与锥角衰减。
 
-在 `source/main.cpp` 中可设置每条相机射线的间接光路径数 `indirect_samples`（默认 64）以及首次应用俄罗斯轮盘的漫反射反弹序号 `roulette_start_bounce`（默认 4）。任一项设为 0 时仍追踪镜面倒影，到达漫反射表面后只计算直接光照。首次漫反射反弹在单位圆盘的等面积圆环内分层采样，后续漫反射反弹从整个圆盘采样。投影到半球后的方向密度为 `cos(theta) / π`，每次漫反射反弹的权重为 `π * BRDF`。
+在 `source/main.cpp` 中可设置每条相机射线的间接光路径数 `indirect_samples`（默认 64）以及首次应用俄罗斯轮盘的反弹序号 `roulette_start_bounce`（默认 4）。任一项设为 0 时仅计算直接光照。首次反弹在单位圆盘的等面积圆环内分层采样，后续每次反弹从整个圆盘采样。投影到半球后的方向密度为 `cos(theta) / π`，每次反弹的权重为 `π * BRDF`。
 
 默认前 3 次反弹直接采样。从第 4 次起，每次将累计路径权重的最大 RGB 分量限制到 `[0.05, 0.95]`，作为继续追踪的概率 `p`。存活路径的各通道权重除以 `p`，以保持反射光贡献的期望值。路径可持续任意多次反弹，直到射线离开场景、权重归零或被轮盘终止。
 
@@ -71,19 +71,7 @@ BRDF 的三个向量必须是同一坐标空间内的单位向量，光照方向
 </scene>
 ```
 
-每个 `<material>` 必须提供唯一且非空的 `name` 和材质 `type`。物体通过 `material="名称"` 共享材质实例，省略该属性时使用默认白色 Lambert。材质定义可以放在物体之后。以下参数都要求有限值。
-
-| `type` | XML 参数 | 反射效果 |
-| --- | --- | --- |
-| `lambert` | 线性 RGB `albedo`，各通道在 [0, 1] | 漫反射 |
-| `dielectric_mirror` | 相对空气的折射率 `ior > 0` | 单面光滑界面的反射分量，RGB 权重相同。透射能量不参与成像 |
-| `conductor_mirror` | RGB 折射率实部 `eta > 0` 和消光系数 `k ≥ 0` | 按通道计算菲涅尔反射，可形成有色金属倒影 |
-
-两种镜面都沿确定的反射方向追踪场景。取 `ior="1.5"` 时，绝缘体正入射反射约 4%，越接近掠射反射越强。示例把它放在左边，右边放铜色导体，两球处于相同照明下。[双球场景 XML](scenes/cornell_box_mirrors.xml) · [反射路径流程图](docs/rendering-flow/brdf.md) · [菲涅尔公式](https://pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission)
-
-```powershell
-.\build\Debug\FortuneRenderer.exe 640 420 scenes/cornell_box_mirrors.xml
-```
+`<materials>` 中每个 `<material>` 必须提供唯一且非空的 `name`、材质 `type` 和线性 RGB `albedo`。目前 `type` 支持 `lambert`，反照率每个分量必须位于 `[0, 1]`。物体通过 `material="名称"` 引用材质，同名引用共享实例；省略该属性时使用默认白色 Lambert 材质。材质定义可以放在物体之后。未知类型、重复名称、无效参数或不存在的材质引用会使加载失败，并保留原场景。
 
 `<lights>` 还支持 `<directional direction="..." radiance="..." />` 和 `<spot>`；聚光灯使用 `direction`、`position`、`intensity`、`inner_angle`、`outer_angle` 以及三个具名衰减系数。`constant`、`linear`、`quadratic` 分别是距离衰减公式中的常数项、距离项、距离平方项。物体的 `position`、`euler`、`scale` 可省略，默认值分别为 `0 0 0`、`0 0 0`、`1`。旧版直接写在 `<scene>` 下的物体、光源和相机属性仍可加载。
 

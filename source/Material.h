@@ -28,29 +28,23 @@ private:
     Color m_albedo;
 };
 
-class MirrorMaterial : public Material
-{
-public:
-    // 理想镜面的连续 BRDF 为零，离散反射方向的权重由 Fresnel 给出。
-    Color BRDF(const glm::vec3&, const glm::vec3&, const glm::vec3&) const final { return {}; }
-    virtual Color Fresnel(float cosine) const = 0;
-};
-
-class DielectricMirrorMaterial final : public MirrorMaterial
+// 两种理想镜面的 BRDF 在反射方向返回立体角 delta 项的系数 F / cos(theta_i)。
+// 该系数只能与离散镜面方向配合使用，其他方向返回零。
+class DielectricMirrorMaterial final : public Material
 {
 public:
     explicit DielectricMirrorMaterial(float ior);
-    Color Fresnel(float cosine) const override;
+    Color BRDF(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing) const override;
 
 private:
     float m_ior;
 };
 
-class ConductorMirrorMaterial final : public MirrorMaterial
+class ConductorMirrorMaterial final : public Material
 {
 public:
     ConductorMirrorMaterial(const Color& eta, const Color& k);
-    Color Fresnel(float cosine) const override;
+    Color BRDF(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing) const override;
 
 private:
     Color m_eta;

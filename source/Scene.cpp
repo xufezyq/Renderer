@@ -331,17 +331,13 @@ namespace
 
         const std::string& name = RequireAttribute(element, "name");
         const std::string& type = RequireAttribute(element, "type");
+        if (type != "lambert")
+            throw std::runtime_error("Unknown material type: '" + type + "'");
+
+        const Color albedo = ParseColorAttribute(element, "albedo");
         try
         {
-            if (type == "lambert")
-                scene.CreateMaterial<LambertMaterial>(name, ParseColorAttribute(element, "albedo"));
-            else if (type == "dielectric_mirror")
-                scene.CreateMaterial<DielectricMirrorMaterial>(name, ParseFloatAttribute(element, "ior"));
-            else if (type == "conductor_mirror")
-                scene.CreateMaterial<ConductorMirrorMaterial>(name, ParseColorAttribute(element, "eta"),
-                                                             ParseColorAttribute(element, "k"));
-            else
-                throw std::runtime_error("Unknown material type: '" + type + "'");
+            scene.CreateMaterial<LambertMaterial>(name, albedo);
         }
         catch (const std::invalid_argument& error)
         {

@@ -12838,7 +12838,7 @@
         <triangle v0="-554.9706 559.8413 -1608.6343" v1="-554.9706 559.9803 -1608.6343" v2="-706.4753 559.9803 -1608.6343" />
     </object>
     <!-- The sphere floats above the front of the raised platform. -->
-    <object material="silver_mirror" position="-13.73885 4.06 -14.43502">
+    <object material="silver_mirror" position="-15.38080 4.06 -12.75762">
         <sphere radius="0.45" />
     </object>
 </scene>

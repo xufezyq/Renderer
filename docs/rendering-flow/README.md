@@ -9,9 +9,9 @@ flowchart TD
     Camera --> Run["Renderer::run 打开 MiniFB 窗口并启动工作线程"]
     Run --> Pixel["工作线程领取像素，生成一个或多个子像素样本"]
     Pixel --> Ray["Camera::GetRay 生成世界空间射线"]
-    Ray --> Hit{"Scene::Intersect 找到最近命中点？"}
+    Ray --> Hit{"GetRadiance 求交并沿镜面反射方向追踪，能否到达漫反射表面？"}
     Hit -->|否| Black["样本返回黑色"]
-    Hit -->|是| Shade["GetRadiance 计算直接光照；按设置采样间接反弹"]
+    Hit -->|是| Shade["累加加权直接光照，按设置采样漫反射间接光照"]
     Black --> Avg["在像素内平均线性 RGB"]
     Shade --> Avg
     Avg --> Pack["工作线程转换为 sRGB，提交像素及索引"]

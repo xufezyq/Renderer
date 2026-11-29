@@ -158,12 +158,47 @@ Color Renderer::directRadiance(const Intersection& intersection, const glm::vec3
 
 Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
 {
+    // 在两次漫反射之间沿唯一的镜面方向追踪，直到可以计算直接光照。
+    const auto trace_segment = [this](Ray segment_ray, Intersection& hit, glm::vec3& view, glm::vec3& throughput)
+    {
+        // 相对的镜面可能形成闭合路径。
+        constexpr unsigned max_mirror_bounces = 64;
+        for (unsigned bounce = 0; m_scene.Intersect(segment_ray, hit); ++bounce)
+        {
+            view = glm::normalize(-segment_ray.direction);
+            const Material& material = hit.primitive->GetSceneObject()->GetMaterial();
+            if (!dynamic_cast<const DielectricMirrorMaterial*>(&material) &&
+                !dynamic_cast<const ConductorMirrorMaterial*>(&material))
+                return true;
+
+            if (bounce == max_mirror_bounces || glm::dot(hit.normal, view) <= 0.0f)
+                return false;
+
+            const glm::vec3 incoming = glm::normalize(glm::reflect(-view, hit.normal));
+            const float cosine = glm::dot(hit.normal, incoming);
+            if (cosine <= 0.0f)
+                return false;
+
+            const Color brdf = material.BRDF(hit.normal, incoming, view);
+            // 镜面 BRDF 返回 F / cos(theta_i)，乘入射余弦后就是反射率。
+            throughput *= glm::vec3(brdf.r, brdf.g, brdf.b) * cosine;
+            if (throughput == glm::vec3(0.0f))
+                return false;
+            segment_ray = Ray{hit.position, incoming};
+        }
+        return false;
+    };
+
     Intersection first_hit{};
-    if (!m_scene.Intersect(ray, first_hit))
+    glm::vec3 first_view;
+    glm::vec3 first_weight(1.0f);
+    if (!trace_segment(ray, first_hit, first_view, first_weight))
         return {};
 
-    const glm::vec3 first_view = glm::normalize(-ray.direction);
     Color outgoing = directRadiance(first_hit, first_view);
+    outgoing.r *= first_weight.r;
+    outgoing.g *= first_weight.g;
+    outgoing.b *= first_weight.b;
     if (m_indirectSamples == 0 || m_rouletteStartBounce == 0)
         return outgoing;
 
@@ -176,7 +211,7 @@ Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
         Intersection hit = first_hit;
         glm::vec3 view = first_view;
         glm::mat3 frame = first_frame;
-        glm::vec3 throughput(1.0f);
+        glm::vec3 throughput = first_weight;
         unsigned guaranteed_bounces = m_rouletteStartBounce - 1;
         // 首次反弹在单位圆盘上按面积分层，后续方向从整个圆盘采样。
         float radius_squared = (static_cast<float>(i) + uniform(rng)) * inverse_samples;
@@ -205,9 +240,8 @@ Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
             }
 
             const Ray bounce_ray{hit.position, direction};
-            if (!m_scene.Intersect(bounce_ray, hit))
+            if (!trace_segment(bounce_ray, hit, view, throughput))
                 break;
-            view = -direction;
             const Color direct = directRadiance(hit, view);
             indirect_sum += glm::dvec3(throughput * glm::vec3(direct.r, direct.g, direct.b));
             frame = HemisphereFrame(hit.normal);

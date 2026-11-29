@@ -2,6 +2,8 @@
 
 [返回渲染总览](README.md) · [查看 BRDF 在整条路径中的位置](brdf.md)
 
+`GetRadiance` 在漫反射命中点调用 `directRadiance`。镜面命中点沿确定方向继续追踪。
+
 ```mermaid
 flowchart TD
     Begin["directRadiance 从命中图元取得材质，累加器置零"] --> Next{"还有光源？"}

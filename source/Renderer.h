@@ -20,7 +20,7 @@ public:
              const std::string& scene_file_path = "scenes/scene.xml", unsigned indirect_samples = 0,
              unsigned roulette_start_bounce = 4);
     Color RednerPixel(int x, int y) const;
-    // 计算直接光照与俄罗斯轮盘采样的间接光照。未命中时返回黑色。
+    // 计算直接光照、确定方向的镜面反射与漫反射间接光照。未命中时返回黑色。
     Color GetRadiance(const Ray& ray) const;
     int run();
 

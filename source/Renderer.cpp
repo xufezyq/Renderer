@@ -13,6 +13,13 @@
 
 namespace
 {
+    bool IsMirror(const Intersection& hit)
+    {
+        const Material& material = hit.primitive->GetSceneObject()->GetMaterial();
+        return dynamic_cast<const DielectricMirrorMaterial*>(&material) != nullptr ||
+               dynamic_cast<const ConductorMirrorMaterial*>(&material) != nullptr;
+    }
+
     glm::mat3 HemisphereFrame(const glm::vec3& normal)
     {
         const glm::vec3 axis = std::abs(normal.z) < 0.999f ? glm::vec3(0, 0, 1) : glm::vec3(1, 0, 0);
@@ -156,43 +163,37 @@ Color Renderer::directRadiance(const Intersection& intersection, const glm::vec3
     return outgoing_radiance;
 }
 
+bool Renderer::followMirrorReflections(Intersection& hit, glm::vec3& view, glm::vec3& throughput) const
+{
+    // 相对的镜面可能形成闭合路径。
+    constexpr unsigned max_mirror_bounces = 64;
+    for (unsigned bounce = 0; bounce < max_mirror_bounces; ++bounce)
+    {
+        const glm::vec3 incoming = glm::normalize(glm::reflect(-view, hit.normal));
+        const float cosine = std::max(0.0f, glm::dot(hit.normal, incoming));
+        const Material& material = hit.primitive->GetSceneObject()->GetMaterial();
+        const Color brdf = material.BRDF(hit.normal, incoming, view);
+        // 镜面 BRDF 返回 F / cos(theta_i)，乘入射余弦后就是反射率。
+        throughput *= glm::vec3(brdf.r, brdf.g, brdf.b) * cosine;
+
+        if (throughput == glm::vec3(0.0f) || !m_scene.Intersect(Ray{hit.position, incoming}, hit))
+            return false;
+        view = -incoming;
+        if (!IsMirror(hit))
+            return true;
+    }
+    return false;
+}
+
 Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
 {
-    // 在两次漫反射之间沿唯一的镜面方向追踪，直到可以计算直接光照。
-    const auto trace_segment = [this](Ray segment_ray, Intersection& hit, glm::vec3& view, glm::vec3& throughput)
-    {
-        // 相对的镜面可能形成闭合路径。
-        constexpr unsigned max_mirror_bounces = 64;
-        for (unsigned bounce = 0; m_scene.Intersect(segment_ray, hit); ++bounce)
-        {
-            view = glm::normalize(-segment_ray.direction);
-            const Material& material = hit.primitive->GetSceneObject()->GetMaterial();
-            if (!dynamic_cast<const DielectricMirrorMaterial*>(&material) &&
-                !dynamic_cast<const ConductorMirrorMaterial*>(&material))
-                return true;
-
-            if (bounce == max_mirror_bounces || glm::dot(hit.normal, view) <= 0.0f)
-                return false;
-
-            const glm::vec3 incoming = glm::normalize(glm::reflect(-view, hit.normal));
-            const float cosine = glm::dot(hit.normal, incoming);
-            if (cosine <= 0.0f)
-                return false;
-
-            const Color brdf = material.BRDF(hit.normal, incoming, view);
-            // 镜面 BRDF 返回 F / cos(theta_i)，乘入射余弦后就是反射率。
-            throughput *= glm::vec3(brdf.r, brdf.g, brdf.b) * cosine;
-            if (throughput == glm::vec3(0.0f))
-                return false;
-            segment_ray = Ray{hit.position, incoming};
-        }
-        return false;
-    };
-
     Intersection first_hit{};
-    glm::vec3 first_view;
+    if (!m_scene.Intersect(ray, first_hit))
+        return {};
+
+    glm::vec3 first_view = glm::normalize(-ray.direction);
     glm::vec3 first_weight(1.0f);
-    if (!trace_segment(ray, first_hit, first_view, first_weight))
+    if (IsMirror(first_hit) && !followMirrorReflections(first_hit, first_view, first_weight))
         return {};
 
     Color outgoing = directRadiance(first_hit, first_view);
@@ -240,7 +241,10 @@ Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
             }
 
             const Ray bounce_ray{hit.position, direction};
-            if (!trace_segment(bounce_ray, hit, view, throughput))
+            if (!m_scene.Intersect(bounce_ray, hit))
+                break;
+            view = glm::normalize(-direction);
+            if (IsMirror(hit) && !followMirrorReflections(hit, view, throughput))
                 break;
             const Color direct = directRadiance(hit, view);
             indirect_sum += glm::dvec3(throughput * glm::vec3(direct.r, direct.g, direct.b));

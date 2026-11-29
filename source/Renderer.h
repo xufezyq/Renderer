@@ -26,6 +26,7 @@ public:
 
 private:
     Color GetRadiance(const Ray& ray, std::minstd_rand& rng) const;
+    bool followMirrorReflections(Intersection& hit, glm::vec3& view, glm::vec3& throughput) const;
     Color directRadiance(const Intersection& intersection, const glm::vec3& view_direction) const;
     Color renderSample(float x, float y, std::minstd_rand& rng) const;
     void renderWorker();

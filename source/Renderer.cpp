@@ -223,45 +223,58 @@ Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
         glm::mat3 frame = first_frame;
         glm::vec3 throughput = first_weight;
         unsigned guaranteed_bounces = m_rouletteStartBounce - 1;
-        // 首次反弹在单位圆盘上按面积分层，后续方向从整个圆盘采样。
-        float radius_squared = (static_cast<float>(i) + uniform(rng)) * inverse_samples;
+        bool first_diffuse_bounce = true;
         while (true)
         {
-            const float phi = glm::two_pi<float>() * uniform(rng);
-            const float radius = std::sqrt(radius_squared);
-            const float height = std::sqrt(std::max(0.0f, 1.0f - radius_squared));
-            const glm::vec3 direction = frame * glm::vec3(radius * std::cos(phi), radius * std::sin(phi), height);
-            const Material& material = hit.primitive->GetSceneObject()->GetMaterial();
-            const Color brdf = material.BRDF(hit.normal, direction, view);
-            // 余弦加权采样使每段的 BRDF * cos(theta) / pdf 等于 pi * BRDF。
-            throughput *= glm::pi<float>() * glm::vec3(brdf.r, brdf.g, brdf.b);
-            const float max_weight = std::max({throughput.r, throughput.g, throughput.b});
-            if (max_weight == 0.0f)
-                break;
-
-            if (guaranteed_bounces > 0)
-                --guaranteed_bounces;
-            else
-            {
-                const float survival = std::clamp(max_weight, 0.05f, 0.95f);
-                if (uniform(rng) >= survival)
-                    break;
-                throughput /= survival;
-            }
-
-            const Ray bounce_ray{hit.position, direction};
-            if (!m_scene.Intersect(bounce_ray, hit))
-                break;
-            view = glm::normalize(-direction);
             if (IsMirror(hit))
             {
+                // 镜面间接光照：沿确定的反射方向追踪，权重乘以菲涅尔反射率。
                 if (!followMirrorReflections(hit, view, throughput))
                     break;
             }
-            const Color direct = directRadiance(hit, view);
-            indirect_sum += glm::dvec3(throughput * glm::vec3(direct.r, direct.g, direct.b));
-            frame = HemisphereFrame(hit.normal);
-            radius_squared = uniform(rng);
+            else
+            {
+                // 路径起点的直接光照已在上面计算。后续命中点的灯光贡献计入间接光照。
+                if (!first_diffuse_bounce)
+                {
+                    const Color direct = directRadiance(hit, view);
+                    indirect_sum += glm::dvec3(throughput * glm::vec3(direct.r, direct.g, direct.b));
+                    frame = HemisphereFrame(hit.normal);
+                }
+
+                // 漫反射间接光照：首次按圆盘面积分层，后续从整个圆盘采样。
+                const float disk_sample = uniform(rng);
+                const float radius_squared = first_diffuse_bounce
+                    ? (static_cast<float>(i) + disk_sample) * inverse_samples
+                    : disk_sample;
+                first_diffuse_bounce = false;
+                const float phi = glm::two_pi<float>() * uniform(rng);
+                const float radius = std::sqrt(radius_squared);
+                const float height = std::sqrt(std::max(0.0f, 1.0f - radius_squared));
+                const glm::vec3 direction = frame * glm::vec3(radius * std::cos(phi), radius * std::sin(phi), height);
+                const Material& material = hit.primitive->GetSceneObject()->GetMaterial();
+                const Color brdf = material.BRDF(hit.normal, direction, view);
+                // 余弦加权采样使每段的 BRDF * cos(theta) / pdf 等于 pi * BRDF。
+                throughput *= glm::pi<float>() * glm::vec3(brdf.r, brdf.g, brdf.b);
+                const float max_weight = std::max({throughput.r, throughput.g, throughput.b});
+                if (max_weight == 0.0f)
+                    break;
+
+                if (guaranteed_bounces > 0)
+                    --guaranteed_bounces;
+                else
+                {
+                    const float survival = std::clamp(max_weight, 0.05f, 0.95f);
+                    if (uniform(rng) >= survival)
+                        break;
+                    throughput /= survival;
+                }
+
+                const Ray bounce_ray{hit.position, direction};
+                if (!m_scene.Intersect(bounce_ray, hit))
+                    break;
+                view = glm::normalize(-direction);
+            }
         }
     }
 

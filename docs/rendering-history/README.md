@@ -1,6 +1,6 @@
 # FortuneRenderer 阶段成果截图
 
-17 张原生 1920×1080 截图，按图元、场景、光源、材质和间接光照排列。
+19 张原生 1920×1080 截图，按图元、场景、光源、材质和间接光照排列。
 
 [离线图集](index.html) · [总览](overview.png) · [红蓝墙光照对比](color-bleeding-comparison.png) · [Dust2 新材质光照对比](dust2-materials-comparison.png) · [康奈尔盒阶段对比](cornell-comparison.png) · [Dust2 同机位对比](dust2-comparison.png)
 
@@ -23,14 +23,17 @@
 | 15 | 2026-11-29 | `74a083f` | [红蓝墙 · 间接光照（俄罗斯轮盘）](15_color_bleeding_indirect.png) | `scenes/cornell_box_color_bleeding.xml` |
 | 16 | 2026-11-29 | `731379c` | [Dust2 · 新材质与直接光照](16_dust2_materials_direct.png) | `scenes/dust2_model.xml` |
 | 17 | 2026-11-29 | `731379c` | [Dust2 · 新材质与间接光照](17_dust2_materials_indirect.png) | `scenes/dust2_model.xml` |
+| 18 | 2026-11-30 | `4ab5314` | [康奈尔盒 · 双球导体镜面](18_cornell_box_metal.png) | `scenes/cornell_box_metal.xml` |
+| 19 | 2026-11-30 | `4ab5314` | [Dust2 · 坡道镜面球](19_dust2_model_mirror.png) | `scenes/dust2_model_mirror.xml` |
 
 ## 场景与复现
 
 - 第 01 张以 4f776dd 重建独立三角形。第 08 张使用与多光源 Dust2 相同的模型、相机和物体变换。
 - 第 05、09、10、12 张使用参考图的房间、相机和落地双球。第 05 张使用法线调试着色与黑色背景，第 09–11 张沿用各阶段的灯光类型，重新设置灯位、方向、色温倾向与强度。第 12 张用历史 Lambert 渲染器载入红蓝墙场景。
 - 第 14、15 张使用红蓝墙双球场景和 4×4 SSAA。第 16、17 张使用七种 Lambert 材质的 Dust2 街景和 4×4 SSAA。每组共用相机、光源、材质和 sRGB 显示转换。第 14、16 张仅计算直接光，第 15、17 张包含直接光与间接光。
-- 复现时在 source/main.cpp 设定上述 ssaa_samples_per_axis，直接光与间接光分别使用 indirect_samples = 0 和 64。roulette_start_bounce = 4。编译 Release 后传入 1920 1080 和清单中的场景文件路径。
-- Dust2 截图使用临时的 Embree 空间索引筛选候选三角形，命中判断、BRDF、阴影与俄罗斯轮盘均使用本仓库实现。直接光和间接光的小图逐像素与逐三角形求交结果核对一致。
+- 第 18 张是康奈尔盒的银色、铜色导体镜面球。第 19 张在同机位 Dust2 街景的前景坡道上添加银色导体镜面球。两张均使用 2×2 SSAA 和每条相机射线 64 条漫反射间接路径。
+- 复现时按清单在 source/main.cpp 设定 ssaa_samples_per_axis、indirect_samples 和 roulette_start_bounce。编译 Release 后传入 1920 1080 和对应的场景文件路径。
+- 第 16、17、19 张 Dust2 截图使用临时的 Embree 空间索引筛选候选三角形。图元命中判断、BRDF、阴影和俄罗斯轮盘均由本仓库实现。小图与逐三角形求交的渲染结果逐像素核对。
 - 历史提交源码以 Release 编译，命令行传入 1920 1080 及场景路径。保留对应版本的 SSAA。第 02 张没有完成计时，等待画面稳定后采集，其余阶段在窗口报告渲染完成后采集。
 - windows/ 存放带标题栏的原始窗口截图。阶段画面仅裁去窗口边框。originals/ 保存此前归档的原尺寸对照资料。
 - manifest.json 记录场景、运行命令、渲染尺寸、窗口标题和图像 SHA-256。reproduction/ 保存适配旧版的场景与预览补丁。运行 generate_gallery.py 可从阶段画面重新生成图集与对比图。

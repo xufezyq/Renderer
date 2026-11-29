@@ -8,6 +8,10 @@ Windows 需要安装 Visual Studio 2026 及其 C++ 和 CMake 组件；Linux/Mac 
 - Linux/Mac系统：
 运行**build.sh**，会自动构建和编译项目，然后在build目录下即可找到编译好的可执行文件。
 
+## 渲染流程图
+
+从总览可以追踪一个像素从相机射线到窗口的完整流程，也可以直接查看 BRDF 的两个调用点。[渲染器总览与模块图](docs/rendering-flow/README.md) · [BRDF 与路径反弹](docs/rendering-flow/brdf.md)
+
 ## 材质类
 
 `source/Material.h` 定义了 `Material` 基类和 `LambertMaterial` 漫反射材质。具体材质类定义 BRDF 算法，创建的对象是保存反照率等参数的材质实例。`LambertMaterial` 使用线性 RGB 反照率，分量范围为 `[0, 1]`，在表面正面的半球内返回 `albedo / π`。

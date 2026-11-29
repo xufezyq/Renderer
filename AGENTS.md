@@ -6,6 +6,10 @@
 
 Windows 使用 Visual Studio 2026 和 CMake。首次配置可运行 `build.bat`。修改渲染代码后，使用与配置时相同的 CMake 构建 Debug，再运行 `ctest --test-dir build -C Debug --output-on-failure`。更新图集时运行 `python docs/rendering-history/reproduction/verify_gallery.py`，校验截图尺寸、哈希和页面链接。
 
+## 渲染流程图
+
+修改渲染行为或模块之间的数据流时，在同一次提交中更新 [渲染流程图](docs/rendering-flow/README.md) 中受影响的 Mermaid 图和说明。新增模块图时将其加入总览导航，并检查图形预览与源码链接。
+
 ## 自动提交与推送
 
 - 每次任务产生仓库修改或更新后，完成相关验证，检查差异，自动暂存本次任务涉及的文件并提交，提交说明写明具体改动。

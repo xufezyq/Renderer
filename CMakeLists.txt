@@ -15,6 +15,7 @@ set(SCENE_NAMES
     scene.xml
     cornell_box.xml
     cornell_box_color_bleeding.xml
+    cornell_box_metal.xml
     cornell_box_all.xml
     cornell_box_directional.xml
     cornell_box_point.xml

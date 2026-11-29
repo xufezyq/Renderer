@@ -43,7 +43,7 @@ BRDF 的三个向量必须是同一坐标空间内的单位向量，光照方向
 
 默认前 3 次漫反射反弹直接采样。从第 4 次起，每次将累计路径权重的最大 RGB 分量限制到 `[0.05, 0.95]`，作为继续追踪的概率 `p`。存活路径的各通道权重除以 `p`，以保持反射光贡献的期望值。
 
-命中绝缘体镜面或导体镜面时，`GetRadiance` 跳过该点的直接光照，沿镜面反射方向追踪，权重乘以 `BRDF × cos(theta)`。此过程不消耗随机样本，关闭漫反射间接采样时仍执行，每段最多连续反射 64 次。当前 XML 加载器只接受 Lambert 材质。[镜面和漫反射的路径](docs/rendering-flow/brdf.md)
+命中绝缘体镜面或导体镜面时，`GetRadiance` 跳过该点的直接光照，沿镜面反射方向追踪，权重乘以 `BRDF × cos(theta)`。此过程不消耗随机样本，关闭漫反射间接采样时仍执行，每段最多连续反射 64 次。[镜面和漫反射的路径](docs/rendering-flow/brdf.md)
 
 ## XML 场景
 
@@ -73,16 +73,16 @@ BRDF 的三个向量必须是同一坐标空间内的单位向量，光照方向
 </scene>
 ```
 
-`<materials>` 中每个 `<material>` 必须提供唯一且非空的 `name`、材质 `type` 和线性 RGB `albedo`。目前 `type` 支持 `lambert`，反照率每个分量必须位于 `[0, 1]`。物体通过 `material="名称"` 引用材质，同名引用共享实例；省略该属性时使用默认白色 Lambert 材质。材质定义可以放在物体之后。未知类型、重复名称、无效参数或不存在的材质引用会使加载失败，并保留原场景。
+`<materials>` 中每个 `<material>` 必须提供唯一且非空的 `name` 和材质 `type`。`lambert` 需要线性 RGB `albedo`，每个分量位于 `[0, 1]`。`conductor_mirror` 需要 RGB 折射率实部 `eta` 和消光系数 `k`，各分量分别要求大于零和大于等于零。物体通过 `material="名称"` 引用材质，同名引用共享实例。省略该属性时使用默认白色 Lambert 材质。材质定义可以放在物体之后。未知类型、重复名称、无效参数或不存在的材质引用会使加载失败，并保留原场景。
 
 `<lights>` 还支持 `<directional direction="..." radiance="..." />` 和 `<spot>`；聚光灯使用 `direction`、`position`、`intensity`、`inner_angle`、`outer_angle` 以及三个具名衰减系数。`constant`、`linear`、`quadratic` 分别是距离衰减公式中的常数项、距离项、距离平方项。物体的 `position`、`euler`、`scale` 可省略，默认值分别为 `0 0 0`、`0 0 0`、`1`。旧版直接写在 `<scene>` 下的物体、光源和相机属性仍可加载。
 
 渲染器从交点向光源发出阴影射线，跳过被几何体遮挡的光源，再将其余光源的衰减后颜色乘以材质 BRDF 和入射角余弦并相加。材质使用单面反射，光源或观察方向位于表面背面时不贡献反射光。SSAA 在线性空间对辐射亮度进行平均。写入显示缓冲时，渲染器将颜色通道截断到 `[0, 1]`，再转换为 8 位 sRGB 颜色。
 
-默认以 1920×1080 渲染红蓝墙双球场景。从仓库根目录可以直接运行。场景使用白色点光源、红蓝侧墙和中性灰球体。打开间接光后，靠近彩墙的地面和球体暗面会带上墙的颜色。
+默认以 1920×1080 渲染红蓝墙双球场景，左球是银色导体镜面，右球是铜色导体镜面。[默认镜面场景](scenes/cornell_box_metal.xml) · [原漫反射色溢场景](scenes/cornell_box_color_bleeding.xml)
 
 ```powershell
-.\build\Release\FortuneRenderer.exe scenes/cornell_box_color_bleeding.xml
+.\build\Release\FortuneRenderer.exe 640 360 scenes/cornell_box_metal.xml
 ```
 
 仓库还提供了一个简化的 Dust2 风格场景，构建后可以直接加载：

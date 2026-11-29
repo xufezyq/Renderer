@@ -193,13 +193,22 @@ Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
 
     glm::vec3 first_view = glm::normalize(-ray.direction);
     glm::vec3 first_weight(1.0f);
-    if (IsMirror(first_hit) && !followMirrorReflections(first_hit, first_view, first_weight))
-        return {};
+    Color outgoing{};
 
-    Color outgoing = directRadiance(first_hit, first_view);
-    outgoing.r *= first_weight.r;
-    outgoing.g *= first_weight.g;
-    outgoing.b *= first_weight.b;
+    // 直接光照：漫反射表面求该点的灯光贡献，镜面把求值点移到反射射线命中的漫反射表面。
+    if (IsMirror(first_hit))
+    {
+        if (!followMirrorReflections(first_hit, first_view, first_weight))
+            return {};
+        const Color reflected = directRadiance(first_hit, first_view);
+        outgoing = Color{first_weight.r * reflected.r, first_weight.g * reflected.g, first_weight.b * reflected.b};
+    }
+    else
+    {
+        outgoing = directRadiance(first_hit, first_view);
+    }
+
+    // 间接光照：对漫反射方向做蒙特卡洛采样，沿途镜面只追踪唯一的反射方向。
     if (m_indirectSamples == 0 || m_rouletteStartBounce == 0)
         return outgoing;
 
@@ -244,8 +253,11 @@ Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
             if (!m_scene.Intersect(bounce_ray, hit))
                 break;
             view = glm::normalize(-direction);
-            if (IsMirror(hit) && !followMirrorReflections(hit, view, throughput))
-                break;
+            if (IsMirror(hit))
+            {
+                if (!followMirrorReflections(hit, view, throughput))
+                    break;
+            }
             const Color direct = directRadiance(hit, view);
             indirect_sum += glm::dvec3(throughput * glm::vec3(direct.r, direct.g, direct.b));
             frame = HemisphereFrame(hit.normal);

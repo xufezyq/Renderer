@@ -198,6 +198,8 @@ namespace
             R"(<scene><materials /><materials /></scene>)",
             R"(<scene><materials><unknown /></materials></scene>)",
             R"(<scene><materials><material name="paint" type="unknown" albedo="1 1 1" /></materials></scene>)",
+            R"(<scene><materials><material name="bad" type="conductor_mirror" eta="1 1 1" /></materials></scene>)",
+            R"(<scene><materials><material name="bad" type="conductor_mirror" eta="1 1 1" k="1 -1 1" /></materials></scene>)",
             R"(<scene><materials><material type="lambert" albedo="1 1 1" /></materials></scene>)",
             R"(<scene><materials><material name="" type="lambert" albedo="1 1 1" /></materials></scene>)",
             R"(<scene><materials><material name="paint" albedo="1 1 1" /></materials></scene>)",

@@ -76,6 +76,19 @@ int main()
     assert(std::isfinite(cornell_center.r) && std::isfinite(cornell_center.g) && std::isfinite(cornell_center.b));
     assert(cornell_center.r > 0.0f || cornell_center.g > 0.0f || cornell_center.b > 0.0f);
 
+    const Renderer metal_renderer(1, 1, false, 1, "scenes/cornell_box_metal.xml");
+    const auto assert_mirror_sphere = [&metal_renderer](const glm::vec3& origin, const Color& reflectance)
+    {
+        // 垂直向下命中球顶，沿原路向上反射到天花板。
+        const glm::vec3 up(0.0f, 1.0f, 0.0f);
+        const Color ceiling = metal_renderer.GetRadiance(Ray{origin, up});
+        assert(ceiling.r > 0.0f && ceiling.g > 0.0f && ceiling.b > 0.0f);
+        assert_color_near(metal_renderer.GetRadiance(Ray{origin, -up}),
+                          Color{ceiling.r * reflectance.r, ceiling.g * reflectance.g, ceiling.b * reflectance.b});
+    };
+    assert_mirror_sphere(glm::vec3(-0.86f, 0.5f, 4.43f), Color{0.96194f, 0.96194f, 0.96194f});
+    assert_mirror_sphere(glm::vec3(0.91f, 0.5f, 3.55f), Color{0.92380f, 0.61580f, 0.50113f});
+
     const Renderer shadow_renderer(800, 600, false, 1, "ShadowScene.xml");
     const Ray shadowed_ray{glm::vec3(0.0f, 0.0f, 2.5f), glm::vec3(0.0f, 0.0f, 1.0f)};
     const Color shadowed_color = shadow_renderer.GetRadiance(shadowed_ray);

@@ -93,7 +93,7 @@ FortuneRenderer.exe scenes/dust2.xml
 
 街景模型 `dust2_model.xml` 使用七种 Lambert 材质。赤陶和蓝灰抹灰墙区分了两排建筑，浅灰泥与石灰岩构成其余墙面，坡道、木箱和漆面金属构件分别绑定独立材质。可在同机位的[直接光照与间接光照对照图](docs/rendering-history/dust2-materials-comparison.png)中查看暗部的反射光。
 
-镜面版沿用同一机位，在中央高平台上放置银色导体镜面球。[Dust2 镜面场景](scenes/dust2_model_mirror.xml) · [Dust2 镜面截图](docs/rendering-history/19_dust2_model_mirror.png) · [Cornell Box 镜面截图](docs/rendering-history/18_cornell_box_metal.png)
+镜面版沿用同一机位，银色导体镜面球悬浮在中央高平台前部上空。[Dust2 镜面场景](scenes/dust2_model_mirror.xml) · [Dust2 镜面截图](docs/rendering-history/19_dust2_model_mirror.png) · [Cornell Box 镜面截图](docs/rendering-history/18_cornell_box_metal.png)
 
 ```powershell
 FortuneRenderer.exe scenes/dust2_model.xml

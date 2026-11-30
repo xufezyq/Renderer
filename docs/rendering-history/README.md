@@ -24,7 +24,7 @@
 | 16 | 2026-11-29 | `731379c` | [Dust2 · 新材质与直接光照](16_dust2_materials_direct.png) | `scenes/dust2_model.xml` |
 | 17 | 2026-11-29 | `731379c` | [Dust2 · 新材质与间接光照](17_dust2_materials_indirect.png) | `scenes/dust2_model.xml` |
 | 18 | 2026-11-30 | `4ab5314` | [康奈尔盒 · 双球导体镜面](18_cornell_box_metal.png) | `scenes/cornell_box_metal.xml` |
-| 19 | 2026-11-30 | `4ab5314` | [Dust2 · 悬浮镜面球](19_dust2_model_mirror.png) | `scenes/dust2_model_mirror.xml` |
+| 19 | 2026-11-30 | `4c3cc39` | [Dust2 · 悬浮镜面球](19_dust2_model_mirror.png) | `scenes/dust2_model_mirror.xml` |
 
 ## 场景与复现
 

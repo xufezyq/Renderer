@@ -12839,6 +12839,6 @@
     </object>
     <!-- The sphere floats above the front of the raised platform. -->
     <object material="silver_mirror" position="-15.38080 4.06 -12.75762">
-        <sphere radius="0.45" />
+        <sphere radius="0.65" />
     </object>
 </scene>

@@ -95,6 +95,8 @@ FortuneRenderer.exe scenes/dust2.xml
 
 镜面版沿用同一机位，银色导体镜面球悬浮在中央高平台前部上空。[Dust2 镜面场景](scenes/dust2_model_mirror.xml) · [Dust2 镜面截图](docs/rendering-history/19_dust2_model_mirror.png) · [Cornell Box 镜面截图](docs/rendering-history/18_cornell_box_metal.png)
 
+玻璃版将同一位置的球设为折射率 1.52 的透明玻璃，可对照球内街景与球面倒影。[Dust2 玻璃球场景](scenes/dust2_model_glass.xml)
+
 ```powershell
 FortuneRenderer.exe scenes/dust2_model.xml
 ```

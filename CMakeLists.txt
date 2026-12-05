@@ -25,6 +25,7 @@ set(SCENE_NAMES
     dust2.xml
     dust2_model.xml
     dust2_model_mirror.xml
+    dust2_model_glass.xml
     dust2_model_all.xml
     dust2_model_directional.xml
     dust2_model_point.xml

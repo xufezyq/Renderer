@@ -8,7 +8,7 @@ int main(int argc, char* argv[])
 {
     unsigned width = 1920;
     unsigned height = 1080;
-    std::string scene_file_path = "scenes/cornell_box_metal.xml";
+    std::string scene_file_path = "scenes/cornell_box_glass.xml";
     constexpr bool enable_ssaa = true;
     constexpr unsigned ssaa_samples_per_axis = 4;
     constexpr unsigned indirect_samples = 64; // 设为 0 时关闭漫反射间接采样。

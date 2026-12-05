@@ -20,6 +20,9 @@ public:
 
     // 与 BRDF 使用相同的方向约定。默认材质不透光。
     virtual Color BTDF(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing) const { return {}; }
+    // 生成理想折射方向及沿该方向的路径权重 BTDF × |N·T|。全反射时返回 false。
+    virtual bool Refract(const glm::vec3& normal, const glm::vec3& outgoing,
+                         glm::vec3& transmitted, Color& weight) const { return false; }
 };
 
 class LambertMaterial final : public Material
@@ -46,6 +49,8 @@ public:
     Color BRDF(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing) const override;
     // normal 指向外部空气。返回辐亮度传输约定下理想折射方向的 delta 项系数。
     Color BTDF(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing) const override;
+    bool Refract(const glm::vec3& normal, const glm::vec3& outgoing,
+                 glm::vec3& transmitted, Color& weight) const override;
 
 private:
     float m_ior;

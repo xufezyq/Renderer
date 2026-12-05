@@ -77,29 +77,43 @@ DielectricMirrorMaterial::DielectricMirrorMaterial(float ior) : m_ior(ior)
 
 Color DielectricMirrorMaterial::BRDF(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing) const
 {
-    const float cosine = MirrorCosine(normal, incoming, outgoing);
+    // 球内的观察方向位于外法线背面，此处的菲涅尔比值是 n_other / n_view。
+    const bool outside = glm::dot(normal, outgoing) >= 0.0f;
+    const float cosine = MirrorCosine(outside ? normal : -normal, incoming, outgoing);
     if (cosine == 0.0f)
         return {};
 
-    const float coefficient = FresnelReflectance(cosine, m_ior, 0.0) / cosine;
+    const float coefficient = FresnelReflectance(cosine, outside ? m_ior : 1.0 / m_ior, 0.0) / cosine;
     return {coefficient, coefficient, coefficient};
 }
 
 Color DielectricMirrorMaterial::BTDF(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing) const
 {
+    const double incoming_cosine = glm::dot(glm::dvec3(normal), glm::dvec3(incoming));
+    if (incoming_cosine * glm::dot(normal, outgoing) >= 0.0)
+        return {};
+    glm::vec3 transmitted;
+    Color weight;
+    if (!Refract(normal, outgoing, transmitted, weight) || !SameDirection(incoming, transmitted))
+        return {};
+    const float coefficient = static_cast<float>(weight.r / std::abs(incoming_cosine));
+    return {coefficient, coefficient, coefficient};
+}
+
+bool DielectricMirrorMaterial::Refract(const glm::vec3& normal, const glm::vec3& outgoing,
+                                       glm::vec3& transmitted, Color& weight) const
+{
     const glm::dvec3 n = glm::normalize(glm::dvec3(normal));
     const glm::dvec3 view = glm::normalize(glm::dvec3(outgoing));
     const double view_cosine = glm::dot(n, view);
-    const double incoming_cosine = glm::dot(n, glm::dvec3(incoming));
-    if (view_cosine * incoming_cosine >= 0.0)
-        return {};
+    if (view_cosine == 0.0)
+        return false;
 
     if (m_ior == 1.0f)
     {
-        if (!SameDirection(incoming, -outgoing))
-            return {};
-        const float coefficient = static_cast<float>(1.0 / std::abs(incoming_cosine));
-        return {coefficient, coefficient, coefficient};
+        transmitted = -outgoing;
+        weight = {1.0f, 1.0f, 1.0f};
+        return true;
     }
 
     // 从观察者一侧追踪 -outgoing。折射方向的切向分量按 n_view / n_other 缩放。
@@ -108,18 +122,19 @@ Color DielectricMirrorMaterial::BTDF(const glm::vec3& normal, const glm::vec3& i
     const glm::dvec3 tangent = -eta * glm::cross(glm::cross(n, view), n);
     const double sin2_t = glm::dot(tangent, tangent);
     if (sin2_t >= 1.0)
-        return {};
+        return false;  // 达到临界角，透射功率为零。
     const double cos_t = std::sqrt(1.0 - sin2_t);
-    if (!SameDirection(incoming, glm::vec3(tangent - cos_t * facing_normal)))
-        return {};
+    transmitted = glm::vec3(tangent - cos_t * facing_normal);
 
     // 直接求两个偏振的菲涅尔功率透射率，避免 F 接近 1 时在 1 - F 中损失精度。
     const double cos_v = std::abs(view_cosine);
     const double s = eta * cos_v + cos_t;
     const double p = cos_v + eta * cos_t;
     const double transmittance = 2.0 * eta * cos_v * cos_t * (1.0 / (s * s) + 1.0 / (p * p));
-    const float coefficient = static_cast<float>(transmittance * eta * eta / std::abs(incoming_cosine));
-    return {coefficient, coefficient, coefficient};
+    // 相机回溯辐亮度时带 eta²，穿过同一物体的入、出界面后两次换算相消。
+    const float transmission_weight = static_cast<float>(transmittance * eta * eta);
+    weight = {transmission_weight, transmission_weight, transmission_weight};
+    return true;
 }
 
 ConductorMirrorMaterial::ConductorMirrorMaterial(const Color& eta, const Color& k)

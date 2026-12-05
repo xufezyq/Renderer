@@ -12,6 +12,7 @@ file(GLOB_RECURSE APP_SOURCES CONFIGURE_DEPENDS
 )
 
 set(SCENE_NAMES
+    refraction.xml
     scene.xml
     cornell_box.xml
     cornell_box_color_bleeding.xml
@@ -190,6 +191,8 @@ add_custom_command(TARGET RendererTests POST_BUILD COMMAND ${CMAKE_COMMAND} -E c
 configure_file("${CMAKE_SOURCE_DIR}/tests/DirectLightingScene.xml" "${CMAKE_CURRENT_BINARY_DIR}/DirectLightingScene.xml" COPYONLY)
 add_custom_command(TARGET RendererTests POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/DirectLightingScene.xml" "$<TARGET_FILE_DIR:RendererTests>/DirectLightingScene.xml")
 configure_file("${CMAKE_SOURCE_DIR}/tests/IndirectLightingScene.xml" "${CMAKE_CURRENT_BINARY_DIR}/IndirectLightingScene.xml" COPYONLY)
+configure_file("${CMAKE_SOURCE_DIR}/tests/RefractedIndirectScene.xml" "${CMAKE_CURRENT_BINARY_DIR}/RefractedIndirectScene.xml" COPYONLY)
+add_custom_command(TARGET RendererTests POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/RefractedIndirectScene.xml" "$<TARGET_FILE_DIR:RendererTests>/RefractedIndirectScene.xml")
 add_custom_command(TARGET RendererTests POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/IndirectLightingScene.xml" "$<TARGET_FILE_DIR:RendererTests>/IndirectLightingScene.xml")
 
 foreach(target FortuneRenderer MaterialTests SceneTests RendererTests)

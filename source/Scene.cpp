@@ -335,6 +335,8 @@ namespace
         {
             if (type == "lambert")
                 scene.CreateMaterial<LambertMaterial>(name, ParseColorAttribute(element, "albedo"));
+            else if (type == "glass")
+                scene.CreateMaterial<DielectricMirrorMaterial>(name, ParseFloatAttribute(element, "ior"));
             else if (type == "conductor_mirror")
                 scene.CreateMaterial<ConductorMirrorMaterial>(name, ParseColorAttribute(element, "eta"),
                                                               ParseColorAttribute(element, "k"));

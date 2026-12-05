@@ -13,9 +13,68 @@
 
 namespace
 {
-    bool IsSpecular(const Intersection& hit)
+    // 每条抵达漫反射表面的路径交给调用者着色。只在同时追踪两条分支时递归。
+    template <typename VisitDiffuse>
+    void TraceToDiffuse(const Scene& scene, Ray ray, glm::vec3 weight, unsigned depth, unsigned splits,
+                        std::minstd_rand& rng, const VisitDiffuse& visit)
     {
-        return hit.primitive->GetSceneObject()->GetMaterial().IsSpecular();
+        constexpr unsigned max_specular_bounces = 64;
+        Intersection hit{};
+        while (weight != glm::vec3(0.0f) && scene.Intersect(ray, hit))
+        {
+            const glm::vec3 view = glm::normalize(-ray.direction);
+            const Material& material = hit.primitive->GetSceneObject()->GetMaterial();
+            if (!material.IsSpecular() && !material.IsRefractable())
+            {
+                visit(hit, view, weight);
+                return;
+            }
+            if (depth >= max_specular_bounces)
+                return;
+
+            ++depth;
+            const glm::vec3 reflected = glm::normalize(glm::reflect(-view, hit.normal));
+            const Color brdf = material.BRDF(hit.normal, reflected, view);
+            const glm::vec3 reflection_weight = glm::vec3(brdf.r, brdf.g, brdf.b) * std::abs(glm::dot(hit.normal, reflected));
+            glm::vec3 transmitted;
+            Color transmission;
+            if (!material.IsRefractable() || !material.Refract(hit.normal, view, transmitted, transmission) ||
+                (transmission.r == 0.0f && transmission.g == 0.0f && transmission.b == 0.0f))
+            {
+                // 导体只有反射；电介质在全反射时也沿此路径，内侧反射权重为 1。
+                ray = Ray{hit.position, reflected};
+                weight *= reflection_weight;
+                continue;
+            }
+
+            const glm::vec3 transmission_weight(transmission.r, transmission.g, transmission.b);
+            if (reflection_weight != glm::vec3(0.0f))
+            {
+                if (splits > 0)
+                {
+                    // 相机路径前两个玻璃界面分别累加倒影和透射，覆盖玻璃球的入口和出口。
+                    --splits;
+                    TraceToDiffuse(scene, Ray{hit.position, reflected}, weight * reflection_weight, depth, splits, rng, visit);
+                }
+                else
+                {
+                    // 更深的界面及漫反射后的路径只抽取一个分支。无色玻璃三个通道的 F 相同。
+                    // 两个权重均非零时保留两侧的采样机会，并除以实际概率以保持期望值。
+                    const float p = std::clamp(reflection_weight.r, 1.0e-6f, 1.0f - 1.0e-6f);
+                    if (std::generate_canonical<float, 24>(rng) < p)
+                    {
+                        ray = Ray{hit.position, reflected};
+                        weight *= reflection_weight / p;
+                        continue;
+                    }
+                    weight /= 1.0f - p;
+                }
+            }
+
+            // Refract 已返回 BTDF × |N·T|，此处只乘一次。允许下一条射线命中同一物体的背面。
+            ray = Ray{hit.position, transmitted};
+            weight *= transmission_weight;
+        }
     }
 
     glm::mat3 HemisphereFrame(const glm::vec3& normal)
@@ -68,12 +127,9 @@ Renderer::Renderer(unsigned width, unsigned height, bool enable_ssaa, unsigned s
 
 Color Renderer::RednerPixel(int x, int y) const
 {
-    std::minstd_rand rng;
-    if (m_indirectSamples != 0 && m_rouletteStartBounce != 0)
-    {
-        std::seed_seq seed{static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(y)};
-        rng.seed(seed);
-    }
+    // 关闭漫反射间接光时，深层玻璃界面仍可能需要采样。
+    std::seed_seq seed{static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(y)};
+    std::minstd_rand rng(seed);
 
     if (!m_enableSsaa)
     {
@@ -161,52 +217,25 @@ Color Renderer::directRadiance(const Intersection& intersection, const glm::vec3
     return outgoing_radiance;
 }
 
-bool Renderer::followMirrorReflections(Intersection& hit, glm::vec3& view, glm::vec3& throughput) const
-{
-    // 相对的镜面可能形成闭合路径。
-    constexpr unsigned max_mirror_bounces = 64;
-    for (unsigned bounce = 0; bounce < max_mirror_bounces; ++bounce)
-    {
-        const glm::vec3 incoming = glm::normalize(glm::reflect(-view, hit.normal));
-        const float cosine = std::max(0.0f, glm::dot(hit.normal, incoming));
-        const Material& material = hit.primitive->GetSceneObject()->GetMaterial();
-        const Color brdf = material.BRDF(hit.normal, incoming, view);
-        // 镜面 BRDF 返回 F / cos(theta_i)，乘入射余弦后就是反射率。
-        throughput *= glm::vec3(brdf.r, brdf.g, brdf.b) * cosine;
-
-        if (throughput == glm::vec3(0.0f) || !m_scene.Intersect(Ray{hit.position, incoming}, hit))
-            return false;
-        view = -incoming;
-        if (!IsSpecular(hit))
-            return true;
-    }
-    return false;
-}
-
 Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
 {
-    Intersection first_hit{};
-    if (!m_scene.Intersect(ray, first_hit))
-        return {};
-
-    glm::vec3 first_view = glm::normalize(-ray.direction);
-    glm::vec3 first_weight(1.0f);
     Color outgoing{};
+    TraceToDiffuse(m_scene, ray, glm::vec3(1.0f), 0, 2, rng,
+        [&](const Intersection& hit, const glm::vec3& view, const glm::vec3& weight)
+        {
+            const Color contribution = shadeDiffuse(hit, view, weight, rng);
+            outgoing.r += contribution.r;
+            outgoing.g += contribution.g;
+            outgoing.b += contribution.b;
+        });
+    return outgoing;
+}
 
-    // 直接光照：漫反射表面求该点的灯光贡献，镜面把求值点移到反射射线命中的漫反射表面。
-    if (IsSpecular(first_hit))
-    {
-        if (!followMirrorReflections(first_hit, first_view, first_weight))
-            return {};
-        const Color reflected = directRadiance(first_hit, first_view);
-        outgoing = Color{first_weight.r * reflected.r, first_weight.g * reflected.g, first_weight.b * reflected.b};
-    }
-    else
-    {
-        outgoing = directRadiance(first_hit, first_view);
-    }
-
-    // 间接光照：对漫反射方向做蒙特卡洛采样，沿途镜面只追踪唯一的反射方向。
+Color Renderer::shadeDiffuse(const Intersection& first_hit, const glm::vec3& first_view,
+                             const glm::vec3& first_weight, std::minstd_rand& rng) const
+{
+    const Color direct = directRadiance(first_hit, first_view);
+    Color outgoing{first_weight.r * direct.r, first_weight.g * direct.g, first_weight.b * direct.b};
     if (m_indirectSamples == 0 || m_rouletteStartBounce == 0)
         return outgoing;
 
@@ -224,55 +253,54 @@ Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
         bool first_diffuse_bounce = true;
         while (true)
         {
-            if (IsSpecular(hit))
+            // 路径起点的直接光照已在上面计算。后续命中点的灯光贡献计入间接光照。
+            if (!first_diffuse_bounce)
             {
-                // 镜面间接光照：沿确定的反射方向追踪，权重乘以菲涅尔反射率。
-                if (!followMirrorReflections(hit, view, throughput))
-                    break;
+                const Color direct = directRadiance(hit, view);
+                indirect_sum += glm::dvec3(throughput * glm::vec3(direct.r, direct.g, direct.b));
+                frame = HemisphereFrame(hit.normal);
             }
+
+            // 漫反射间接光照：首次按圆盘面积分层，后续从整个圆盘采样。
+            const float disk_sample = uniform(rng);
+            const float radius_squared = first_diffuse_bounce
+                ? (static_cast<float>(i) + disk_sample) * inverse_samples
+                : disk_sample;
+            first_diffuse_bounce = false;
+            const float phi = glm::two_pi<float>() * uniform(rng);
+            const float radius = std::sqrt(radius_squared);
+            const float height = std::sqrt(std::max(0.0f, 1.0f - radius_squared));
+            const glm::vec3 direction = frame * glm::vec3(radius * std::cos(phi), radius * std::sin(phi), height);
+            const Material& material = hit.primitive->GetSceneObject()->GetMaterial();
+            const Color brdf = material.BRDF(hit.normal, direction, view);
+            // 余弦加权采样使每段的 BRDF * cos(theta) / pdf 等于 pi * BRDF。
+            throughput *= glm::pi<float>() * glm::vec3(brdf.r, brdf.g, brdf.b);
+            const float max_weight = std::max({throughput.r, throughput.g, throughput.b});
+            if (max_weight == 0.0f)
+                break;
+
+            if (guaranteed_bounces > 0)
+                --guaranteed_bounces;
             else
             {
-                // 路径起点的直接光照已在上面计算。后续命中点的灯光贡献计入间接光照。
-                if (!first_diffuse_bounce)
-                {
-                    const Color direct = directRadiance(hit, view);
-                    indirect_sum += glm::dvec3(throughput * glm::vec3(direct.r, direct.g, direct.b));
-                    frame = HemisphereFrame(hit.normal);
-                }
-
-                // 漫反射间接光照：首次按圆盘面积分层，后续从整个圆盘采样。
-                const float disk_sample = uniform(rng);
-                const float radius_squared = first_diffuse_bounce
-                    ? (static_cast<float>(i) + disk_sample) * inverse_samples
-                    : disk_sample;
-                first_diffuse_bounce = false;
-                const float phi = glm::two_pi<float>() * uniform(rng);
-                const float radius = std::sqrt(radius_squared);
-                const float height = std::sqrt(std::max(0.0f, 1.0f - radius_squared));
-                const glm::vec3 direction = frame * glm::vec3(radius * std::cos(phi), radius * std::sin(phi), height);
-                const Material& material = hit.primitive->GetSceneObject()->GetMaterial();
-                const Color brdf = material.BRDF(hit.normal, direction, view);
-                // 余弦加权采样使每段的 BRDF * cos(theta) / pdf 等于 pi * BRDF。
-                throughput *= glm::pi<float>() * glm::vec3(brdf.r, brdf.g, brdf.b);
-                const float max_weight = std::max({throughput.r, throughput.g, throughput.b});
-                if (max_weight == 0.0f)
+                const float survival = std::clamp(max_weight, 0.05f, 0.95f);
+                if (uniform(rng) >= survival)
                     break;
-
-                if (guaranteed_bounces > 0)
-                    --guaranteed_bounces;
-                else
-                {
-                    const float survival = std::clamp(max_weight, 0.05f, 0.95f);
-                    if (uniform(rng) >= survival)
-                        break;
-                    throughput /= survival;
-                }
-
-                const Ray bounce_ray{hit.position, direction};
-                if (!m_scene.Intersect(bounce_ray, hit))
-                    break;
-                view = glm::normalize(-direction);
+                throughput /= survival;
             }
+
+            // 漫反射后沿镜面或折射路径寻找下一漫反射点；每个样本只延续一条路径。
+            bool reached_diffuse = false;
+            TraceToDiffuse(m_scene, Ray{hit.position, direction}, throughput, 0, 0, rng,
+                [&](const Intersection& next_hit, const glm::vec3& next_view, const glm::vec3& next_weight)
+                {
+                    hit = next_hit;
+                    view = next_view;
+                    throughput = next_weight;
+                    reached_diffuse = true;
+                });
+            if (!reached_diffuse)
+                break;
         }
     }
 

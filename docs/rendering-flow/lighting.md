@@ -2,7 +2,7 @@
 
 [返回渲染总览](README.md) · [查看 BRDF 在整条路径中的位置](brdf.md)
 
-`GetRadiance` 在漫反射命中点调用 `directRadiance`。镜面命中点沿确定方向继续追踪。
+`shadeDiffuse` 在漫反射命中点调用 `directRadiance`。到达该点之前的镜面反射和玻璃折射权重都计入最终亮度。下图中的直线阴影检测把玻璃也视为遮挡物。
 
 ```mermaid
 flowchart TD

@@ -89,6 +89,19 @@ int main()
     assert_mirror_sphere(glm::vec3(-0.86f, 0.5f, 4.43f), Color{0.96194f, 0.96194f, 0.96194f});
     assert_mirror_sphere(glm::vec3(0.91f, 0.5f, 3.55f), Color{0.92380f, 0.61580f, 0.50113f});
 
+    const Renderer glass_renderer(1, 1, false, 1, "scenes/refraction.xml");
+    const glm::vec3 forward(0.0f, 0.0f, 1.0f);
+    // 光线从球轴右方射入。无玻璃时命中蓝墙，经过两个折射面后命中左侧红墙。
+    const Color through_sphere = glass_renderer.GetRadiance(Ray{glm::vec3(0.4f, 0, 0), forward});
+    const Color behind_sphere = glass_renderer.GetRadiance(Ray{glm::vec3(0.4f, 0, 5), forward});
+    assert(behind_sphere.b > 0.5f && behind_sphere.r == 0.0f);
+    assert(through_sphere.r > 0.5f && through_sphere.b < 0.1f);
+    // 正入射时，前表面把镜头后的绿盘按 F=0.04 反射，同时透出球后的墙。
+    const Color green_disk = glass_renderer.GetRadiance(Ray{glm::vec3(0.0f), -forward});
+    const Color glass_center = glass_renderer.GetRadiance(front_ray);
+    assert(glass_center.g >= green_disk.g * 0.0399f);
+    assert(glass_center.r + glass_center.b >= behind_sphere.b * 0.96f * 0.96f - 1.0e-4f);
+
     const Renderer shadow_renderer(800, 600, false, 1, "ShadowScene.xml");
     const Ray shadowed_ray{glm::vec3(0.0f, 0.0f, 2.5f), glm::vec3(0.0f, 0.0f, 1.0f)};
     const Color shadowed_color = shadow_renderer.GetRadiance(shadowed_ray);
@@ -124,6 +137,20 @@ int main()
     assert_color_near(direct_renderer.GetRadiance(back_disk_ray), Color{});
 
     const Ray white_disk_ray{glm::vec3(0.0f, 0.0f, 0.5f), glm::vec3(0.0f, 0.0f, -1.0f)};
+    const Renderer glass_direct(1, 1, false, 1, "RefractedIndirectScene.xml");
+    const Ray matched_ray{glm::vec3(4.2f, 0, 0), forward};
+    const Color matched_background = glass_direct.GetRadiance(Ray{glm::vec3(4.2f, 0, 1.5f), forward});
+    assert(matched_background.r > 0.0f);
+    assert_color_near(glass_direct.GetRadiance(matched_ray), matched_background);
+    const glm::vec3 diagonal = glm::normalize(glm::vec3(1, 0, 1));
+    const Color internal_target = glass_direct.GetRadiance(Ray{glm::vec3(2.5f, 0, 1), -forward});
+    assert(internal_target.r > 0.1f);
+    assert_color_near(glass_direct.GetRadiance(Ray{glm::vec3(2, 0, 1), diagonal}), internal_target);
+
+    assert_color_near(glass_direct.GetRadiance(white_disk_ray), Color{});
+    const Renderer glass_indirect(1, 1, false, 1, "RefractedIndirectScene.xml", 4096, 2);
+    const Color through_slab = glass_indirect.GetRadiance(white_disk_ray);
+    assert(through_slab.r > 0.005f && through_slab.g == 0.0f && through_slab.b == 0.0f);
     const Renderer indirect_disabled(1, 1, false, 1, "IndirectLightingScene.xml");
     assert_color_near(indirect_disabled.GetRadiance(white_disk_ray), Color{});
     const Renderer disabled_by_start_bounce(1, 1, false, 1, "IndirectLightingScene.xml", 64, 0);

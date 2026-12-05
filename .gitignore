@@ -9,6 +9,7 @@
 !/tests/MaterialTests.cpp
 !/tests/DirectLightingScene.xml
 !/tests/IndirectLightingScene.xml
+!/tests/RefractedIndirectScene.xml
 !/tests/DirectionalShadowScene.xml
 !/tests/ShadowScene.xml
 !/tests/LightTests.cpp

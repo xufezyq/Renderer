@@ -1,0 +1,23 @@
+<scene version="2">
+    <materials>
+        <material name="slab" type="glass" ior="1.5" />
+        <material name="matched" type="glass" ior="1" />
+        <material name="red" type="lambert" albedo="0.8 0 0" />
+    </materials>
+    <lights>
+        <point position="2.5 0 1.05" intensity="1 1 1" constant="1" linear="0" quadratic="0" />
+        <point position="1 0 1.7" intensity="4 4 4" constant="1" linear="0" quadratic="0" />
+    </lights>
+    <objects>
+        <!-- 白盘到红盘的漫反射路径必须穿过平板的两个界面。光源与红盘在同一侧。 -->
+        <object><disk radius="0.05" /></object>
+        <object material="slab" position="0 0 0.8" euler="0 180 0"><disk radius="3" /></object>
+        <object material="slab" position="0 0 1.2"><disk radius="3" /></object>
+        <!-- 从板内以 45° 入射的探测射线经全反射后命中这个红盘。 -->
+        <object material="red" position="2.5 0 0.9"><disk radius="0.05" /></object>
+        <object material="red" position="0 0 2" euler="0 180 0"><disk radius="0.5" /></object>
+        <!-- 另一组物体验证折射率匹配时，斜向穿过球体的背景亮度。 -->
+        <object material="matched" position="4 0 1"><sphere radius="0.4" /></object>
+        <object material="red" position="4 0 2" euler="0 180 0"><disk radius="0.5" /></object>
+    </objects>
+</scene>

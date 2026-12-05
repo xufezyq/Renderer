@@ -72,6 +72,15 @@ namespace
         check(glm::vec3(1.0f, 0.0f, 0.0f), -normal, 0.0f);
         check(normal, glm::normalize(glm::vec3(1.0f, -1.0f, 0.0f)), 0.0f);  // 玻璃内 45°，全反射
 
+        const glm::vec3 internal_view = glm::normalize(glm::vec3(1.0f, -1.0f, 0.0f));
+        const glm::vec3 reflected = glm::reflect(-internal_view, normal);
+        glm::vec3 transmitted;
+        Color weight;
+        assert(!glass.Refract(normal, internal_view, transmitted, weight));
+        const float total_reflection = 1.0f / std::abs(reflected.y);
+        assert_color_near(glass.BRDF(normal, reflected, internal_view),
+                          Color{total_reflection, total_reflection, total_reflection});
+
         const float straight = 1.0f / air.y;
         assert_color_near(DielectricMirrorMaterial(1.0f).BTDF(normal, -air, air), Color{straight, straight, straight});
         const LambertMaterial diffuse;

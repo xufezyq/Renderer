@@ -4,7 +4,7 @@
         <material name="plaster" type="lambert" albedo="0.36 0.36 0.36" />
         <material name="red" type="lambert" albedo="0.48 0.035 0.025" />
         <material name="blue" type="lambert" albedo="0.033 0.033 0.46" />
-        <material name="clear_glass" type="glass" ior="2.0" />
+        <material name="clear_glass" type="glass" ior="1.52" />
     </materials>
     <camera position="0 0 0" forward="0 0 1" up="0 1 0" fov="60" />
     <lights>

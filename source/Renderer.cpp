@@ -13,11 +13,9 @@
 
 namespace
 {
-    bool IsMirror(const Intersection& hit)
+    bool IsSpecular(const Intersection& hit)
     {
-        const Material& material = hit.primitive->GetSceneObject()->GetMaterial();
-        return dynamic_cast<const DielectricMirrorMaterial*>(&material) != nullptr ||
-               dynamic_cast<const ConductorMirrorMaterial*>(&material) != nullptr;
+        return hit.primitive->GetSceneObject()->GetMaterial().IsSpecular();
     }
 
     glm::mat3 HemisphereFrame(const glm::vec3& normal)
@@ -179,7 +177,7 @@ bool Renderer::followMirrorReflections(Intersection& hit, glm::vec3& view, glm::
         if (throughput == glm::vec3(0.0f) || !m_scene.Intersect(Ray{hit.position, incoming}, hit))
             return false;
         view = -incoming;
-        if (!IsMirror(hit))
+        if (!IsSpecular(hit))
             return true;
     }
     return false;
@@ -196,7 +194,7 @@ Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
     Color outgoing{};
 
     // 直接光照：漫反射表面求该点的灯光贡献，镜面把求值点移到反射射线命中的漫反射表面。
-    if (IsMirror(first_hit))
+    if (IsSpecular(first_hit))
     {
         if (!followMirrorReflections(first_hit, first_view, first_weight))
             return {};
@@ -226,7 +224,7 @@ Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
         bool first_diffuse_bounce = true;
         while (true)
         {
-            if (IsMirror(hit))
+            if (IsSpecular(hit))
             {
                 // 镜面间接光照：沿确定的反射方向追踪，权重乘以菲涅尔反射率。
                 if (!followMirrorReflections(hit, view, throughput))

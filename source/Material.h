@@ -9,10 +9,17 @@ class Material
 public:
     virtual ~Material() = default;
 
+    // 描述材质支持的理想反射和折射；单次命中仍可能发生全反射。
+    virtual bool IsSpecular() const { return false; }
+    virtual bool IsRefractable() const { return false; }
+
     // normal、incoming、outgoing 均为单位向量，使用同一坐标空间。
     // incoming 从表面指向光源，outgoing 从表面指向观察者。
     // 返回 BRDF，不包含入射辐射亮度或入射角余弦。
     virtual Color BRDF(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing) const = 0;
+
+    // 与 BRDF 使用相同的方向约定。默认材质不透光。
+    virtual Color BTDF(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing) const { return {}; }
 };
 
 class LambertMaterial final : public Material
@@ -34,7 +41,11 @@ class DielectricMirrorMaterial final : public Material
 {
 public:
     explicit DielectricMirrorMaterial(float ior);
+    bool IsSpecular() const override { return true; }
+    bool IsRefractable() const override { return true; }
     Color BRDF(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing) const override;
+    // normal 指向外部空气。返回辐亮度传输约定下理想折射方向的 delta 项系数。
+    Color BTDF(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing) const override;
 
 private:
     float m_ior;
@@ -44,6 +55,7 @@ class ConductorMirrorMaterial final : public Material
 {
 public:
     ConductorMirrorMaterial(const Color& eta, const Color& k);
+    bool IsSpecular() const override { return true; }
     Color BRDF(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing) const override;
 
 private:

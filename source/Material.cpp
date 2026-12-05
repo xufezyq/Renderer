@@ -9,16 +9,21 @@
 
 namespace
 {
+    bool SameDirection(const glm::vec3& first, const glm::vec3& second)
+    {
+        // 容差只用于比较浮点单位方向，不表示材质粗糙度。
+        constexpr float direction_tolerance = 1.0e-6f;
+        const glm::vec3 difference = first - second;
+        return glm::dot(difference, difference) <= direction_tolerance * direction_tolerance;
+    }
+
     float MirrorCosine(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing)
     {
         const float cosine = glm::dot(normal, incoming);
         if (cosine <= 0.0f || glm::dot(normal, outgoing) <= 0.0f)
             return 0.0f;
 
-        // 容差只用于比较浮点单位方向，不表示材质粗糙度。
-        constexpr float direction_tolerance = 1.0e-6f;
-        const glm::vec3 difference = incoming - glm::reflect(-outgoing, normal);
-        if (glm::dot(difference, difference) > direction_tolerance * direction_tolerance)
+        if (!SameDirection(incoming, glm::reflect(-outgoing, normal)))
             return 0.0f;
         return cosine;
     }
@@ -77,6 +82,43 @@ Color DielectricMirrorMaterial::BRDF(const glm::vec3& normal, const glm::vec3& i
         return {};
 
     const float coefficient = FresnelReflectance(cosine, m_ior, 0.0) / cosine;
+    return {coefficient, coefficient, coefficient};
+}
+
+Color DielectricMirrorMaterial::BTDF(const glm::vec3& normal, const glm::vec3& incoming, const glm::vec3& outgoing) const
+{
+    const glm::dvec3 n = glm::normalize(glm::dvec3(normal));
+    const glm::dvec3 view = glm::normalize(glm::dvec3(outgoing));
+    const double view_cosine = glm::dot(n, view);
+    const double incoming_cosine = glm::dot(n, glm::dvec3(incoming));
+    if (view_cosine * incoming_cosine >= 0.0)
+        return {};
+
+    if (m_ior == 1.0f)
+    {
+        if (!SameDirection(incoming, -outgoing))
+            return {};
+        const float coefficient = static_cast<float>(1.0 / std::abs(incoming_cosine));
+        return {coefficient, coefficient, coefficient};
+    }
+
+    // 从观察者一侧追踪 -outgoing。折射方向的切向分量按 n_view / n_other 缩放。
+    const double eta = view_cosine > 0.0 ? 1.0 / m_ior : m_ior;
+    const glm::dvec3 facing_normal = view_cosine > 0.0 ? n : -n;
+    const glm::dvec3 tangent = -eta * glm::cross(glm::cross(n, view), n);
+    const double sin2_t = glm::dot(tangent, tangent);
+    if (sin2_t >= 1.0)
+        return {};
+    const double cos_t = std::sqrt(1.0 - sin2_t);
+    if (!SameDirection(incoming, glm::vec3(tangent - cos_t * facing_normal)))
+        return {};
+
+    // 直接求两个偏振的菲涅尔功率透射率，避免 F 接近 1 时在 1 - F 中损失精度。
+    const double cos_v = std::abs(view_cosine);
+    const double s = eta * cos_v + cos_t;
+    const double p = cos_v + eta * cos_t;
+    const double transmittance = 2.0 * eta * cos_v * cos_t * (1.0 / (s * s) + 1.0 / (p * p));
+    const float coefficient = static_cast<float>(transmittance * eta * eta / std::abs(incoming_cosine));
     return {coefficient, coefficient, coefficient};
 }
 

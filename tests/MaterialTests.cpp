@@ -46,6 +46,42 @@ namespace
         assert(std::fabs(actual.b - expected.b) < 1.0e-6f);
     }
 
+    void test_dielectric_btdf()
+    {
+        const glm::vec3 normal(0.0f, 1.0f, 0.0f);
+        const DielectricMirrorMaterial glass(1.5f);
+        const Material& material = glass;
+        assert(material.IsSpecular() && material.IsRefractable());
+        const auto check = [&](const glm::vec3& incoming, const glm::vec3& outgoing, float expected)
+        {
+            assert_color_near(material.BTDF(normal, incoming, outgoing), Color{expected, expected, expected});
+        };
+
+        // 垂直入射时 F = 0.04，进出玻璃使用互为倒数的折射率比。
+        check(-normal, normal, 0.96f / 2.25f);
+        check(normal, -normal, 0.96f * 2.25f);
+
+        // 布儒斯特角：两侧的正切分别为 3/2 和 2/3，F_p = 0，F_s = (5/13)^2。
+        const glm::vec3 air = glm::normalize(glm::vec3(3.0f, 2.0f, 0.0f));
+        const glm::vec3 inside = glm::normalize(glm::vec3(-2.0f, -3.0f, 0.0f));
+        const float transmission = 1.0f - 25.0f / 338.0f;
+        check(inside, air, transmission / (2.25f * std::abs(inside.y)));
+        check(air, inside, transmission * 2.25f / air.y);
+        check(-air, air, 0.0f);  // 偏离折射方向
+        check(normal, normal, 0.0f);
+        check(glm::vec3(1.0f, 0.0f, 0.0f), -normal, 0.0f);
+        check(normal, glm::normalize(glm::vec3(1.0f, -1.0f, 0.0f)), 0.0f);  // 玻璃内 45°，全反射
+
+        const float straight = 1.0f / air.y;
+        assert_color_near(DielectricMirrorMaterial(1.0f).BTDF(normal, -air, air), Color{straight, straight, straight});
+        const LambertMaterial diffuse;
+        assert(!diffuse.IsSpecular() && !diffuse.IsRefractable());
+        assert_color_near(diffuse.BTDF(normal, -normal, normal), Color{});
+        const ConductorMirrorMaterial metal(Color{1, 1, 1}, Color{2, 2, 2});
+        assert(metal.IsSpecular() && !metal.IsRefractable());
+        assert_color_near(metal.BTDF(normal, -normal, normal), Color{});
+    }
+
     void test_scene_material_lifetime()
     {
         Scene scene;
@@ -258,6 +294,7 @@ namespace
 
 int main()
 {
+    test_dielectric_btdf();
     test_scene_material_lifetime();
     test_scene_material_xml();
     test_bundled_material_scenes();

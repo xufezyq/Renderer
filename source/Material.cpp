@@ -43,6 +43,24 @@ namespace
     }
 }
 
+SpecularBranches Material::GetSpecularBranches(const glm::vec3& normal, const glm::vec3& outgoing) const
+{
+    SpecularBranches branches;
+    if (IsSpecular())
+    {
+        const glm::vec3 reflected = glm::normalize(glm::reflect(-outgoing, normal));
+        const Color brdf = BRDF(normal, reflected, outgoing);
+        const float cosine = std::abs(glm::dot(normal, reflected));
+        branches.reflection = {reflected, glm::vec3(brdf.r, brdf.g, brdf.b) * cosine};
+    }
+
+    glm::vec3 transmitted;
+    Color weight;
+    if (IsRefractable() && Refract(normal, outgoing, transmitted, weight))
+        branches.transmission = {transmitted, glm::vec3(weight.r, weight.g, weight.b)};
+    return branches;
+}
+
 LambertMaterial::LambertMaterial(const Color& albedo)
     : m_albedo(albedo)
 {

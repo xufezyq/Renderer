@@ -5,8 +5,9 @@
 ```mermaid
 flowchart TD
     A["相机射线，初始权重为 1"] --> Hit{"射线命中哪种表面？"}
-    Hit -->|导体或全反射| R["追踪反射方向，乘反射权重"]
-    Hit -->|电介质可透射| Split{"还有分支预算且反射和透射均有贡献？"}
+    Hit -->|镜面或玻璃| Branches["材质给出反射与透射各自的方向和 RGB 权重"]
+    Branches -->|透射权重为零| R["追踪反射方向，乘反射权重"]
+    Branches -->|透射有贡献| Split{"还有分支预算且反射有贡献？"}
     Split -->|是| Both["分别追踪反射和折射，累加两支的贡献"]
     Split -->|否| One["追踪唯一方向，或采样一支并除以选择概率"]
     Both --> Hit
@@ -22,7 +23,7 @@ flowchart TD
     I --> Hit
 ```
 
-**镜面反射。** `TraceToDiffuse` 从交点沿 `reflect(-view, N)` 追踪，反射权重为 `BRDF × |N · R|`。导体使用逐通道菲涅尔反射率。电介质根据观察方向与几何外法线判断位于空气侧还是玻璃侧，玻璃内侧也能产生反射。在全反射时，全部贡献沿反射方向传播。[镜面与折射实现](../../source/Material.cpp)
+**镜面分支。** `Material::GetSpecularBranches` 给出反射、透射两个分支的方向及可直接乘的 RGB 权重。反射方向为 `reflect(-view, N)`，其权重为 `BRDF × |N · R|`。导体按通道计算反射率，玻璃在内外两侧都能反射。全反射时透射权重为零。`TraceToDiffuse` 按这些权重选择和追踪射线。[材质求值](../../source/Material.cpp) · [路径追踪](../../source/Renderer.cpp)
 
 **理想折射。** 电介质的 `Refract` 用斯涅尔定律生成折射方向 T，并直接给出 `BTDF × |N · T| = (1 − F) × (n_view / n_other)²`。材质的 `BTDF` 查询共用这次折射求值。追踪方向从相机指向场景，完整穿过玻璃球时，两次界面的折射率平方因子相消。场景约定几何外侧为空气、内侧为材质指定的介质。[材质接口](../../source/Material.h) · [双色墙与玻璃球场景](../../scenes/refraction.xml)
 

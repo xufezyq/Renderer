@@ -4,6 +4,21 @@
 
 #include <glm/glm.hpp>
 
+// 两种镜面分支都给出从交点出发的方向，以及已含入射余弦的 RGB 路径权重。
+struct SpecularBranch
+{
+    glm::vec3 direction{0.0f};
+    glm::vec3 weight{0.0f};
+
+    bool HasContribution() const { return weight != glm::vec3(0.0f); }
+};
+
+struct SpecularBranches
+{
+    SpecularBranch reflection;
+    SpecularBranch transmission;
+};
+
 class Material
 {
 public:
@@ -12,6 +27,7 @@ public:
     // 描述材质支持的理想反射和折射；单次命中仍可能发生全反射。
     virtual bool IsSpecular() const { return false; }
     virtual bool IsRefractable() const { return false; }
+    SpecularBranches GetSpecularBranches(const glm::vec3& normal, const glm::vec3& outgoing) const;
 
     // normal、incoming、outgoing 均为单位向量，使用同一坐标空间。
     // incoming 从表面指向光源，outgoing 从表面指向观察者。

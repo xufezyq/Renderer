@@ -13,10 +13,13 @@
 
 namespace
 {
+    constexpr unsigned camera_specular_splits = 2;
+    constexpr unsigned indirect_specular_splits = 0;
+
     // 每条抵达漫反射表面的路径交给调用者着色。只在同时追踪两条分支时递归。
     template <typename VisitDiffuse>
-    void TraceToDiffuse(const Scene& scene, Ray ray, glm::vec3 weight, unsigned depth, unsigned splits,
-                        std::minstd_rand& rng, const VisitDiffuse& visit)
+    void TraceToDiffuse(const Scene& scene, Ray ray, glm::vec3 weight, unsigned remaining_splits,
+                        std::minstd_rand& rng, const VisitDiffuse& visit, unsigned depth = 0)
     {
         constexpr unsigned max_specular_bounces = 64;
         Intersection hit{};
@@ -33,47 +36,39 @@ namespace
                 return;
 
             ++depth;
-            const glm::vec3 reflected = glm::normalize(glm::reflect(-view, hit.normal));
-            const Color brdf = material.BRDF(hit.normal, reflected, view);
-            const glm::vec3 reflection_weight = glm::vec3(brdf.r, brdf.g, brdf.b) * std::abs(glm::dot(hit.normal, reflected));
-            glm::vec3 transmitted;
-            Color transmission;
-            if (!material.IsRefractable() || !material.Refract(hit.normal, view, transmitted, transmission) ||
-                (transmission.r == 0.0f && transmission.g == 0.0f && transmission.b == 0.0f))
+            const SpecularBranches branches = material.GetSpecularBranches(hit.normal, view);
+            const SpecularBranch& reflection = branches.reflection;
+            const SpecularBranch& transmission = branches.transmission;
+            if (!transmission.HasContribution())
             {
-                // 导体只有反射；电介质在全反射时也沿此路径，内侧反射权重为 1。
-                ray = Ray{hit.position, reflected};
-                weight *= reflection_weight;
+                // 导体或全反射只有反射分支；零权重会在下一次循环判断时终止。
+                ray = Ray{hit.position, reflection.direction};
+                weight *= reflection.weight;
                 continue;
             }
 
-            const glm::vec3 transmission_weight(transmission.r, transmission.g, transmission.b);
-            if (reflection_weight != glm::vec3(0.0f))
+            if (reflection.HasContribution() && remaining_splits > 0)
             {
-                if (splits > 0)
+                --remaining_splits;
+                TraceToDiffuse(scene, Ray{hit.position, reflection.direction}, weight * reflection.weight,
+                               remaining_splits, rng, visit, depth);
+            }
+            else if (reflection.HasContribution())
+            {
+                // 无色玻璃三个通道的 F 相同。抽中一支后除以实际概率，保持估计无偏。
+                const float p = std::clamp(reflection.weight.r, 1.0e-6f, 1.0f - 1.0e-6f);
+                if (std::generate_canonical<float, 24>(rng) < p)
                 {
-                    // 相机路径前两个玻璃界面分别累加倒影和透射，覆盖玻璃球的入口和出口。
-                    --splits;
-                    TraceToDiffuse(scene, Ray{hit.position, reflected}, weight * reflection_weight, depth, splits, rng, visit);
+                    ray = Ray{hit.position, reflection.direction};
+                    weight *= reflection.weight / p;
+                    continue;
                 }
-                else
-                {
-                    // 更深的界面及漫反射后的路径只抽取一个分支。无色玻璃三个通道的 F 相同。
-                    // 两个权重均非零时保留两侧的采样机会，并除以实际概率以保持期望值。
-                    const float p = std::clamp(reflection_weight.r, 1.0e-6f, 1.0f - 1.0e-6f);
-                    if (std::generate_canonical<float, 24>(rng) < p)
-                    {
-                        ray = Ray{hit.position, reflected};
-                        weight *= reflection_weight / p;
-                        continue;
-                    }
-                    weight /= 1.0f - p;
-                }
+                weight /= 1.0f - p;
             }
 
-            // Refract 已返回 BTDF × |N·T|，此处只乘一次。允许下一条射线命中同一物体的背面。
-            ray = Ray{hit.position, transmitted};
-            weight *= transmission_weight;
+            // 分支权重已包含余弦；出射后允许再次命中同一物体。
+            ray = Ray{hit.position, transmission.direction};
+            weight *= transmission.weight;
         }
     }
 
@@ -220,14 +215,14 @@ Color Renderer::directRadiance(const Intersection& intersection, const glm::vec3
 Color Renderer::GetRadiance(const Ray& ray, std::minstd_rand& rng) const
 {
     Color outgoing{};
-    TraceToDiffuse(m_scene, ray, glm::vec3(1.0f), 0, 2, rng,
-        [&](const Intersection& hit, const glm::vec3& view, const glm::vec3& weight)
-        {
-            const Color contribution = shadeDiffuse(hit, view, weight, rng);
-            outgoing.r += contribution.r;
-            outgoing.g += contribution.g;
-            outgoing.b += contribution.b;
-        });
+    const auto accumulate_diffuse = [&](const Intersection& hit, const glm::vec3& view, const glm::vec3& weight)
+    {
+        const Color contribution = shadeDiffuse(hit, view, weight, rng);
+        outgoing.r += contribution.r;
+        outgoing.g += contribution.g;
+        outgoing.b += contribution.b;
+    };
+    TraceToDiffuse(m_scene, ray, glm::vec3(1.0f), camera_specular_splits, rng, accumulate_diffuse);
     return outgoing;
 }
 
@@ -253,14 +248,6 @@ Color Renderer::shadeDiffuse(const Intersection& first_hit, const glm::vec3& fir
         bool first_diffuse_bounce = true;
         while (true)
         {
-            // 路径起点的直接光照已在上面计算。后续命中点的灯光贡献计入间接光照。
-            if (!first_diffuse_bounce)
-            {
-                const Color direct = directRadiance(hit, view);
-                indirect_sum += glm::dvec3(throughput * glm::vec3(direct.r, direct.g, direct.b));
-                frame = HemisphereFrame(hit.normal);
-            }
-
             // 漫反射间接光照：首次按圆盘面积分层，后续从整个圆盘采样。
             const float disk_sample = uniform(rng);
             const float radius_squared = first_diffuse_bounce
@@ -291,16 +278,22 @@ Color Renderer::shadeDiffuse(const Intersection& first_hit, const glm::vec3& fir
 
             // 漫反射后沿镜面或折射路径寻找下一漫反射点；每个样本只延续一条路径。
             bool reached_diffuse = false;
-            TraceToDiffuse(m_scene, Ray{hit.position, direction}, throughput, 0, 0, rng,
-                [&](const Intersection& next_hit, const glm::vec3& next_view, const glm::vec3& next_weight)
-                {
-                    hit = next_hit;
-                    view = next_view;
-                    throughput = next_weight;
-                    reached_diffuse = true;
-                });
+            const auto advance_to_diffuse = [&](const Intersection& next_hit, const glm::vec3& next_view,
+                                                const glm::vec3& next_weight)
+            {
+                hit = next_hit;
+                view = next_view;
+                throughput = next_weight;
+                reached_diffuse = true;
+            };
+            TraceToDiffuse(m_scene, Ray{hit.position, direction}, throughput, indirect_specular_splits, rng, advance_to_diffuse);
             if (!reached_diffuse)
                 break;
+
+            // 起点已计入直接光照。每次到达后续漫反射点时，累加该点的加权灯光贡献。
+            const Color next_direct = directRadiance(hit, view);
+            indirect_sum += glm::dvec3(throughput * glm::vec3(next_direct.r, next_direct.g, next_direct.b));
+            frame = HemisphereFrame(hit.normal);
         }
     }
 

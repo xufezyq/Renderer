@@ -469,5 +469,57 @@
     "title": "Dust2 · 悬浮镜面球",
     "description": "银色导体镜面球悬浮在中央高平台前部上空，靠近摄像机，球面映出街景。",
     "message": "导体镜面追踪。2×2 SSAA，每条相机射线 64 条漫反射间接路径，从第 4 次漫反射反弹起使用俄罗斯轮盘。"
+  },
+  {
+    "index": 20,
+    "title": "康奈尔盒 · 双玻璃球",
+    "description": "红墙和蓝墙在折射率 1.52 的两颗玻璃球中形成折射与倒影。",
+    "date": "2026-12-05",
+    "commit": "c33b3208f318f80c97bead7ee827df4e05b04bed",
+    "scene": "scenes/cornell_box_glass.xml",
+    "image": "20_cornell_box_glass.png",
+    "capture_area": "client",
+    "width": 1920,
+    "height": 1080,
+    "ssaa_per_axis": 4,
+    "indirect_samples": 64,
+    "roulette_start_bounce": 4,
+    "command": [
+      "build/Release/FortuneRenderer.exe",
+      "1920",
+      "1080",
+      "scenes/cornell_box_glass.xml"
+    ],
+    "window_title": "FortuneRenderer - Render time: 317917.71 ms",
+    "message": "折射率 1.52，4×4 SSAA，每条相机射线 64 条漫反射间接路径。",
+    "scene_sha256": "e26e8039ef101221f78587662bd828657e41e6cf0c7505d9ef4e8dc72c2ff0b9",
+    "sha256": "7dec0fd46bcca7597a9690f9e6205a9c7b096bed6084015900331c5a4f034252"
+  },
+  {
+    "index": 21,
+    "title": "Dust2 · 悬浮玻璃球",
+    "description": "中央平台上方的玻璃球折射身后的街景，机位、灯光与第 19 张相同。",
+    "date": "2026-12-05",
+    "commit": "2e3a57ef51bfbc26fb2fb580b8ac57e5a3eb0717",
+    "scene": "scenes/dust2_model_glass.xml",
+    "image": "21_dust2_model_glass.png",
+    "capture_area": "client",
+    "width": 1920,
+    "height": 1080,
+    "ssaa_per_axis": 2,
+    "indirect_samples": 64,
+    "roulette_start_bounce": 4,
+    "command": [
+      "build/dust2-glass-capture/mesh-gallery.exe",
+      "1920",
+      "1080",
+      "scenes/dust2_model_glass.xml",
+      "64",
+      "2"
+    ],
+    "window_title": "FortuneRenderer - Render time: 35986.60 ms",
+    "message": "折射率 1.52，2×2 SSAA，每条相机射线 64 条漫反射间接路径。",
+    "scene_sha256": "6a93037201ec7546039412fc2e6e047e6114539dc2b46849ebcadc931b859da3",
+    "sha256": "260870f196ae1b8664bd5889c6caf6a33f51c8c4a28b1dae7870c07d3368fd4e"
   }
 ]

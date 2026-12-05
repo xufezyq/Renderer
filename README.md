@@ -79,7 +79,7 @@ BRDF 的三个向量必须是同一坐标空间内的单位向量，光照方向
 
 渲染器从交点向光源发出阴影射线，跳过被几何体遮挡的光源，再将其余光源的衰减后颜色乘以材质 BRDF 和入射角余弦并相加。Lambert 材质使用单面反射，光源或观察方向位于表面背面时不贡献反射光。SSAA 在线性空间对辐射亮度进行平均。写入显示缓冲时，渲染器将颜色通道截断到 `[0, 1]`，再转换为 8 位 sRGB 颜色。
 
-默认以 1920×1080 渲染红蓝墙康奈尔盒子，两个球体都使用折射率 1.52 的透明玻璃。[默认玻璃场景](scenes/cornell_box_glass.xml) · [金属镜面场景](scenes/cornell_box_metal.xml) · [漫反射色溢场景](scenes/cornell_box_color_bleeding.xml)
+默认以 1920×1080 渲染红蓝墙康奈尔盒子，两个球体都使用折射率 1.52 的透明玻璃。[默认玻璃场景](scenes/cornell_box_glass.xml) · [双玻璃球截图](docs/rendering-history/20_cornell_box_glass.png) · [金属镜面场景](scenes/cornell_box_metal.xml) · [漫反射色溢场景](scenes/cornell_box_color_bleeding.xml)
 
 ```powershell
 .\build\Release\FortuneRenderer.exe 640 360 scenes/cornell_box_glass.xml
@@ -95,7 +95,7 @@ FortuneRenderer.exe scenes/dust2.xml
 
 镜面版沿用同一机位，银色导体镜面球悬浮在中央高平台前部上空。[Dust2 镜面场景](scenes/dust2_model_mirror.xml) · [Dust2 镜面截图](docs/rendering-history/19_dust2_model_mirror.png) · [Cornell Box 镜面截图](docs/rendering-history/18_cornell_box_metal.png)
 
-玻璃版将同一位置的球设为折射率 1.52 的透明玻璃，可对照球内街景与球面倒影。[Dust2 玻璃球场景](scenes/dust2_model_glass.xml)
+玻璃版将同一位置的球设为折射率 1.52 的透明玻璃，可对照球内街景与球面倒影。[Dust2 玻璃球场景](scenes/dust2_model_glass.xml) · [玻璃球截图](docs/rendering-history/21_dust2_model_glass.png)
 
 ```powershell
 FortuneRenderer.exe scenes/dust2_model.xml

@@ -4,7 +4,11 @@ p=pathlib.Path(__file__).resolve().parents[1]
 m=json.loads((p/'manifest.json').read_text(encoding='utf-8'))
 assert m and [r['index'] for r in m]==list(range(1,len(m)+1))
 assert all(Image.open(p/r['image']).size==(r['width'],r['height'])==(1920,1080) for r in m)
-assert all((p/r['window_image']).is_file() for r in m)
+for r in m:
+    if 'window_image' in r:
+        assert (p/r['window_image']).is_file()
+    else:
+        assert r.get('capture_area') == 'client', r['image']
 assert all(Image.open(p/name).size==(3840,1152) for name in ('cornell-comparison.png','dust2-comparison.png','color-bleeding-comparison.png','dust2-materials-comparison.png'))
 assert all(hashlib.sha256((p/r['image']).read_bytes()).hexdigest()==r['sha256'] for r in m)
 s=(p/'index.html').read_text(encoding='utf-8')
